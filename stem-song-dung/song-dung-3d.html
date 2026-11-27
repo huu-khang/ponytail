@@ -1,0 +1,1549 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Thí Nghiệm 3D Sóng Dừng Trên Sợi Dây Hai Đầu Cố Định</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+    <style>
+        body { font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif; background-color: #F3F6FA; color: #0F172A; }
+        .font-mono { font-family: 'JetBrains Mono', monospace; }
+        .card-surface { background: #FFFFFF; border: 1px solid #E2E8F0; box-shadow: 0 10px 28px -12px rgba(15, 23, 42, 0.09); }
+        input[type="range"] { accent-color: #0F766E; }
+        .toast-banner { transition: opacity 0.25s ease, transform 0.25s ease; }
+        #lab3DWrapper {
+            position: relative; width: 100%; height: 390px; border-radius: 16px; overflow: hidden;
+            border: 1px solid #CBD5E1; background: radial-gradient(circle at 50% 25%, #FFFFFF 0%, #E6EEF6 100%);
+            transition: height 0.25s ease; cursor: grab; touch-action: pan-y; user-select: none;
+        }
+        #lab3DWrapper:active { cursor: grabbing; }
+        #lab3DWrapper.zoomed { height: 510px; }
+        #lab3DWrapper canvas { display: block; width: 100% !important; height: 100% !important; }
+        .label-pill-3d {
+            position: absolute; transform: translate(-50%, -50%); pointer-events: none; display: none;
+            font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 999px; white-space: nowrap;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16);
+        }
+        .cam-btn { padding: 4px 10px; border-radius: 10px; border: 1px solid #CBD5E1; background: #fff; font-size: 11px; font-weight: 700; color: #334155; transition: background .15s; }
+        .cam-btn:hover { background: #F1F5F9; }
+        .cam-btn.on { background: #0F766E; border-color: #0F766E; color: #fff; }
+        .stp { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; border: 1px solid #E2E8F0; background: #F8FAFC; font-size: 12px; font-weight: 700; color: #64748B; text-decoration: none; }
+        .stp .dot { width: 22px; height: 22px; flex: none; border-radius: 999px; display: grid; place-items: center; background: #E2E8F0; color: #475569; font-size: 11px; font-weight: 800; }
+        .stp.active { border-color: #0F766E; background: #F0FDFA; color: #0F766E; box-shadow: 0 0 0 2px rgba(15,118,110,.15); }
+        .stp.active .dot { background: #0F766E; color: #fff; }
+        .stp.done { border-color: #A7F3D0; background: #ECFDF5; color: #047857; }
+        .stp.done .dot { background: #10B981; color: #fff; }
+        .legend-dot { display: inline-block; width: 10px; height: 10px; border-radius: 999px; margin-right: 4px; vertical-align: middle; }
+        textarea.note, input.note { width: 100%; border: 1px solid #CBD5E1; border-radius: 10px; padding: 6px 9px; font-size: 12px; background: #fff; }
+        textarea.note:focus, input.note:focus { outline: none; border-color: #0F766E; }
+        details > summary { cursor: pointer; }
+        :focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
+        @media (prefers-reduced-motion: reduce) { .toast-banner, #lab3DWrapper { transition: none; } }
+    </style>
+</head>
+<body class="min-h-screen py-4 px-3 sm:px-5 lg:px-7">
+    <div class="max-w-[1460px] mx-auto space-y-5">
+        <div id="labToast" role="status" aria-live="polite" class="toast-banner fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-2 max-w-sm rounded-xl bg-slate-900 text-white px-4 py-3 text-xs sm:text-sm shadow-xl border border-slate-700"></div>
+
+        <!-- TIÊU ĐỀ -->
+        <header class="card-surface rounded-2xl px-5 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <div>
+                <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-[11px] font-bold">
+                    <span>VẬT LÍ 11 • BÀI 13: SÓNG DỪNG • PHÒNG THÍ NGHIỆM 3D</span>
+                </div>
+                <h1 class="text-lg sm:text-2xl font-extrabold text-slate-900 mt-1">Sóng Dừng Trên Sợi Dây Có Hai Đầu Cố Định</h1>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <button id="btnZoomStage" onclick="toggleStageZoom()" class="px-3.5 py-2 rounded-xl border border-teal-200 bg-teal-50 hover:bg-teal-100 text-xs font-bold text-teal-900 transition">🔍 Phóng to khung dây</button>
+                <button onclick="resetExperiment()" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 transition">↺ Đặt lại</button>
+            </div>
+        </header>
+
+        <!-- TRÌNH TỰ HỌC: DỰ ĐOÁN → QUAN SÁT → RÚT RA CÔNG THỨC → KIỂM TRA -->
+        <nav aria-label="Trình tự thí nghiệm" class="card-surface rounded-2xl p-2.5 grid grid-cols-2 md:grid-cols-4 gap-2">
+            <a id="stp-1" href="#predSection" class="stp"><span class="dot">1</span>Dự đoán số nút, số bụng</a>
+            <a id="stp-2" href="#stageSection" class="stp"><span class="dot">2</span>Quan sát &amp; đối chiếu</a>
+            <a id="stp-3" href="#discoverySection" class="stp"><span class="dot">3</span>Tự rút ra công thức</a>
+            <a id="stp-4" href="#verifySection" class="stp"><span class="dot">4</span>Kiểm tra số liệu</a>
+        </nav>
+
+        <!-- BỐ CỤC CHÍNH: TRÁI = 3D, PHẢI = ĐIỀU KHIỂN -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <section id="stageSection" class="lg:col-span-7 xl:col-span-8 card-surface rounded-2xl p-4 sm:p-5 space-y-3 lg:sticky lg:top-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span id="statusPill" class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-600 text-white shadow-sm">✓ CÓ SÓNG DỪNG</span>
+                        <span id="statusSubHint" class="text-xs font-medium text-slate-600"></span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button id="btnToggleWaves" onclick="toggleWaves()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition">○ Sóng tới &amp; phản xạ: TẮT</button>
+                        <button id="btnToggleLabels" onclick="toggleNodeAntinodeLabels()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition">○ Kí hiệu Nút &amp; Bụng: TẮT</button>
+                    </div>
+                </div>
+
+                <!-- KHUNG 3D -->
+                <div id="lab3DWrapper" role="img" aria-label="Mô hình 3D sợi dây hai đầu cố định, kéo chuột để xoay góc nhìn">
+                    <div id="labelsOverlay3D" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+                    <div class="absolute top-3 left-3 bg-white/85 backdrop-blur-sm border border-slate-200 rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 pointer-events-none">
+                        Kéo để xoay • Cuộn để thu phóng<span class="hidden sm:inline"> • Nhấp đúp để về góc nghiêng</span>
+                    </div>
+                    <div class="hidden sm:block absolute top-3 right-3 bg-white/85 backdrop-blur-sm border border-slate-200 rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 pointer-events-none" title="Hình ảnh được làm chậm để mắt quan sát được">
+                        Chuyển động đã làm chậm ≈ 16 lần
+                    </div>
+                    <div id="noStandingWaveNotice" class="hidden absolute bottom-3 left-3 right-3 bg-amber-50/95 backdrop-blur-sm border border-amber-300 text-amber-950 rounded-xl px-3.5 py-2.5 text-xs font-medium shadow">
+                        <strong>Chưa có sóng dừng:</strong> tần số f không bằng một giá trị fₙ nên sóng tới và sóng phản xạ không cộng hưởng. Dây chỉ dao động với <strong>biên độ nhỏ</strong>, không có các nút – bụng ổn định nên <strong>không đếm được số nút, số bụng</strong>. Hãy chỉnh <strong>f</strong> hoặc bấm <em>"Dò tần số tạo sóng dừng"</em>.
+                    </div>
+                    <div id="wavesHint" class="hidden absolute bottom-3 left-3 right-3 bg-white/90 backdrop-blur-sm border border-slate-200 rounded-xl px-3.5 py-2 text-[11px] font-medium text-slate-700 shadow">
+                        <span class="legend-dot" style="background:#2563EB"></span>Sóng tới &nbsp;+&nbsp; <span class="legend-dot" style="background:#EA580C"></span>Sóng phản xạ &nbsp;=&nbsp; sóng dừng. Ở đầu cố định hai sóng <strong>ngược pha</strong> nên triệt tiêu → <strong>nút</strong>.
+                    </div>
+                </div>
+
+                <!-- GÓC NHÌN -->
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="text-[11px] font-bold uppercase text-slate-400 mr-1">Góc nhìn</span>
+                    <button id="cam-front" onclick="setCameraPreset('front')" class="cam-btn">👁 Chính diện</button>
+                    <button id="cam-iso" onclick="setCameraPreset('iso')" class="cam-btn">🧊 Góc nghiêng</button>
+                    <button id="cam-top" onclick="setCameraPreset('top')" class="cam-btn">⬇ Từ trên</button>
+                    <button id="cam-side" onclick="setCameraPreset('side')" class="cam-btn">➡ Dọc theo dây</button>
+                    <button id="btnAutoRotate" onclick="toggleAutoRotate()" class="cam-btn">⟳ Tự xoay: TẮT</button>
+                    <span class="ml-auto text-[11px] text-slate-500">
+                        <span class="legend-dot" style="background:#0F766E"></span>Bó lẻ
+                        <span class="legend-dot ml-1" style="background:#9333EA"></span>Bó chẵn: hai bó liền kề dao động <strong>ngược pha</strong>
+                    </span>
+                </div>
+
+                <!-- SỐ ĐO -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <div class="rounded-xl bg-slate-50 border border-slate-200/90 p-3">
+                        <div class="text-[11px] font-bold uppercase text-slate-400">Tần số máy phát (f)</div>
+                        <div id="readoutF" class="text-base sm:text-lg font-extrabold font-mono text-slate-900 mt-0.5">20.00 Hz</div>
+                    </div>
+                    <div class="rounded-xl bg-slate-50 border border-slate-200/90 p-3">
+                        <div class="text-[11px] font-bold uppercase text-slate-400">Chiều dài dây (L)</div>
+                        <div id="readoutL" class="text-base sm:text-lg font-extrabold font-mono text-teal-800 mt-0.5">2.00 m</div>
+                    </div>
+                    <div class="rounded-xl bg-slate-50 border border-slate-200/90 p-3">
+                        <div class="text-[11px] font-bold uppercase text-slate-400">Tốc độ truyền sóng (v)</div>
+                        <div id="readoutV" class="text-base sm:text-lg font-extrabold font-mono text-slate-900 mt-0.5">40.0 m/s</div>
+                    </div>
+                    <div class="rounded-xl bg-slate-50 border border-slate-200/90 p-3">
+                        <div class="text-[11px] font-bold uppercase text-slate-400">Biên độ so với cộng hưởng</div>
+                        <div id="readoutAmp" class="text-base sm:text-lg font-extrabold font-mono text-slate-900 mt-0.5">100 %</div>
+                        <div class="h-1.5 rounded-full bg-slate-200 mt-1 overflow-hidden"><div id="ampBar" class="h-full bg-teal-600 transition-all" style="width:100%"></div></div>
+                    </div>
+                    <div class="rounded-xl bg-slate-50 border border-slate-200/90 p-3">
+                        <div class="text-[11px] font-bold uppercase text-slate-400">Bước sóng λ</div>
+                        <div id="readoutLambda" class="text-base sm:text-lg font-extrabold font-mono text-slate-900 mt-0.5">—</div>
+                    </div>
+                    <div class="rounded-xl bg-slate-50 border border-slate-200/90 p-3">
+                        <div class="text-[11px] font-bold uppercase text-slate-400">Khoảng cách 2 nút liên tiếp</div>
+                        <div id="readoutD" class="text-base sm:text-lg font-extrabold font-mono text-violet-700 mt-0.5">—</div>
+                    </div>
+                    <div class="rounded-xl bg-slate-50 border border-slate-200/90 p-3 col-span-2">
+                        <div class="text-[11px] font-bold uppercase text-slate-400">Trạng thái quan sát</div>
+                        <div id="readoutState" class="text-xs sm:text-sm font-extrabold text-emerald-700 mt-1">Hãy đếm rồi dự đoán</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- CỘT PHẢI -->
+            <aside class="lg:col-span-5 xl:col-span-4 space-y-4">
+                <section class="card-surface rounded-2xl p-4 sm:p-5 space-y-4">
+                    <div class="flex items-center justify-between gap-2">
+                        <h2 class="text-base font-extrabold text-slate-900">1. Điều Khiển Thí Nghiệm</h2>
+                        <div class="flex items-center gap-1.5">
+                            <button id="btnPlayPause" onclick="togglePlay()" class="px-3 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold transition">⏸ Tạm dừng</button>
+                            <button id="btnSlow" onclick="toggleSlow()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">Chậm: TẮT</button>
+                        </div>
+                    </div>
+
+                    <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <label for="sliderF" class="text-xs font-extrabold text-slate-800">Tần số máy phát f (Hz)</label>
+                            <span id="labelF" class="font-mono text-sm font-extrabold text-teal-800">20.00 Hz</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button onclick="nudgeF(-0.05)" aria-label="Giảm tần số 0,05 Hz" class="w-8 h-7 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-sm font-bold">−</button>
+                            <input id="sliderF" type="range" min="1" max="120" step="0.05" value="20" oninput="handleFreqInput(this.value)" class="w-full" />
+                            <button onclick="nudgeF(0.05)" aria-label="Tăng tần số 0,05 Hz" class="w-8 h-7 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-sm font-bold">+</button>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 pt-0.5">
+                            <span class="text-[11px] text-slate-500">Kéo (hoặc bấm −/+ 0,05 Hz) để tìm f tạo sóng dừng</span>
+                            <button onclick="tuneToStandingWave()" class="px-2.5 py-1 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-bold transition shrink-0">Dò tần số tạo sóng dừng</button>
+                        </div>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="font-bold text-slate-700">Chọn nhanh số bó sóng (1 đến 4)</span>
+                            <span id="labelMode" class="font-mono text-xs font-bold text-teal-800">?</span>
+                        </div>
+                        <div class="grid grid-cols-4 gap-2">
+                            <button id="modeBtn-1" onclick="selectHarmonicMode(1)" class="py-2 rounded-xl border text-xs font-extrabold transition bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200">1 bó</button>
+                            <button id="modeBtn-2" onclick="selectHarmonicMode(2)" class="py-2 rounded-xl border text-xs font-extrabold transition bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200">2 bó</button>
+                            <button id="modeBtn-3" onclick="selectHarmonicMode(3)" class="py-2 rounded-xl border text-xs font-extrabold transition bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200">3 bó</button>
+                            <button id="modeBtn-4" onclick="selectHarmonicMode(4)" class="py-2 rounded-xl border text-xs font-extrabold transition bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200">4 bó</button>
+                        </div>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between text-xs">
+                            <label for="sliderL" class="font-bold text-slate-700">Chiều dài dây L (m)</label>
+                            <span id="labelL" class="font-mono font-bold text-slate-900">2.00 m</span>
+                        </div>
+                        <input id="sliderL" type="range" min="1.0" max="3.0" step="0.1" value="2.0" oninput="handleLengthInput(this.value)" class="w-full" />
+                        <div class="flex justify-between text-[11px] font-mono text-slate-400"><span>1.00 m</span><span>2.00 m</span><span>3.00 m</span></div>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between text-xs">
+                            <label for="sliderV" class="font-bold text-slate-700">Tốc độ truyền sóng v (m/s)</label>
+                            <span id="labelV" class="font-mono font-bold text-slate-900">40.0 m/s</span>
+                        </div>
+                        <input id="sliderV" type="range" min="10" max="60" step="1" value="40" oninput="handleSpeedInput(this.value)" class="w-full" />
+                        <div class="flex justify-between text-[11px] font-mono text-slate-400"><span>10 m/s</span><span>35 m/s</span><span>60 m/s</span></div>
+                        <p id="tensionNote" class="text-[11px] text-slate-500"></p>
+                    </div>
+                </section>
+
+                <section id="predSection" class="card-surface rounded-2xl p-4 sm:p-5 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <h2 class="text-base font-extrabold text-slate-900">2. Dự Đoán &amp; Quan Sát</h2>
+                        <span id="predStatusBadge" class="px-2.5 py-0.5 rounded-full bg-slate-50 text-slate-700 border border-slate-200 text-[11px] font-bold">Chưa dự đoán</span>
+                    </div>
+                    <p id="predInstructionText" class="text-xs text-slate-600 leading-relaxed"></p>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label for="inputPredNodes" class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Dự đoán số nút</label>
+                            <input id="inputPredNodes" type="number" min="2" max="13" placeholder="Nhập số nút" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono font-bold focus:outline-none focus:border-teal-600" />
+                        </div>
+                        <div>
+                            <label for="inputPredAntinodes" class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Dự đoán số bụng</label>
+                            <input id="inputPredAntinodes" type="number" min="1" max="12" placeholder="Nhập số bụng" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono font-bold focus:outline-none focus:border-teal-600" />
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="checkUserPrediction()" class="flex-1 py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">Kiểm tra &amp; Hiện kí hiệu</button>
+                        <button onclick="newChallenge()" class="py-2.5 px-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold transition">🎲 Câu hỏi mới</button>
+                        <button onclick="resetUserPrediction()" class="py-2.5 px-3 rounded-xl border border-slate-300 hover:bg-slate-50 text-xs font-semibold text-slate-600 transition">Xóa</button>
+                    </div>
+                    <div id="predFeedbackBox" aria-live="polite" class="hidden rounded-xl p-3 text-xs leading-relaxed"></div>
+                </section>
+            </aside>
+        </div>
+
+        <!-- PHẦN 3: DẪN DẮT TÌM CÔNG THỨC -->
+        <section id="discoverySection" class="card-surface rounded-2xl p-5 sm:p-6 space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-200 pb-3.5">
+                <div>
+                    <span class="text-xs font-bold uppercase tracking-wider text-teal-700">Hoạt Động Khám Phá • Tự Rút Ra Quy Luật</span>
+                    <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5">Dẫn Dắt Tìm Điều Kiện Có Sóng Dừng Trên Dây Hai Đầu Cố Định</h2>
+                </div>
+                <span id="discoveryProgressBadge" class="px-3 py-1.5 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-xs font-mono font-bold self-start sm:self-auto">Đã khám phá: 0 / 3 bước</span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                <strong>Gợi ý đo trực tiếp:</strong> khi có sóng dừng, bấm <em>"Kiểm tra &amp; Hiện kí hiệu"</em> rồi so sánh <strong>khoảng cách hai nút liên tiếp</strong> (thanh tím trên thước) với <strong>bước sóng λ</strong> ở ô số đo.
+            </p>
+
+            <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+                <div class="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-3">
+                    <div class="text-[11px] font-bold uppercase text-slate-400 mb-1 text-center">Quan sát 1 bó sóng giữa hai nút liên tiếp</div>
+                    <svg viewBox="0 0 360 115" class="w-full h-auto" role="img" aria-label="Một bó sóng giữa hai nút liên tiếp">
+                        <line x1="25" y1="58" x2="335" y2="58" stroke="#CBD5E1" stroke-width="1.5" stroke-dasharray="4 4" />
+                        <path d="M 85 58 Q 180 -8 275 58" fill="none" stroke="#0F766E" stroke-width="3" />
+                        <path d="M 85 58 Q 180 124 275 58" fill="none" stroke="#0F766E" stroke-width="2.5" stroke-dasharray="5 4" opacity="0.5" />
+                        <circle cx="85" cy="58" r="6" fill="#E11D48" />
+                        <circle cx="275" cy="58" r="6" fill="#E11D48" />
+                        <circle cx="180" cy="25" r="5" fill="#F59E0B" />
+                        <text x="85" y="80" text-anchor="middle" font-size="11" font-weight="700" fill="#E11D48">Nút</text>
+                        <text x="275" y="80" text-anchor="middle" font-size="11" font-weight="700" fill="#E11D48">Nút</text>
+                        <text x="180" y="102" text-anchor="middle" font-size="11" font-weight="700" fill="#0F766E">Chiều dài 1 bó = ?</text>
+                    </svg>
+                </div>
+                <div class="lg:col-span-7 space-y-3">
+                    <span class="inline-block px-2.5 py-0.5 rounded-full bg-teal-100 text-teal-800 text-xs font-bold">Bước 1 • Chiều dài một bó sóng</span>
+                    <h3 class="text-sm sm:text-base font-bold text-slate-900">Một bó sóng nằm giữa hai nút liên tiếp. Chiều dài một bó bằng bao nhiêu phần bước sóng λ?</h3>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <button onclick="submitDiscoveryStep(1, '1/4')" id="step1-1/4" class="step1-btn py-2.5 px-3 rounded-xl border border-slate-300 bg-white hover:border-teal-600 text-xs sm:text-sm font-mono font-bold text-slate-800 transition">λ / 4</button>
+                        <button onclick="submitDiscoveryStep(1, '1/2')" id="step1-1/2" class="step1-btn py-2.5 px-3 rounded-xl border border-slate-300 bg-white hover:border-teal-600 text-xs sm:text-sm font-mono font-bold text-slate-800 transition">λ / 2</button>
+                        <button onclick="submitDiscoveryStep(1, '1')" id="step1-1" class="step1-btn py-2.5 px-3 rounded-xl border border-slate-300 bg-white hover:border-teal-600 text-xs sm:text-sm font-mono font-bold text-slate-800 transition">λ</button>
+                        <button onclick="submitDiscoveryStep(1, '2')" id="step1-2" class="step1-btn py-2.5 px-3 rounded-xl border border-slate-300 bg-white hover:border-teal-600 text-xs sm:text-sm font-mono font-bold text-slate-800 transition">2λ</button>
+                    </div>
+                    <div id="step1Feedback" aria-live="polite" class="hidden rounded-xl p-3 text-xs sm:text-sm leading-relaxed"></div>
+                </div>
+            </div>
+
+            <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+                <div class="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-3">
+                    <div class="text-[11px] font-bold uppercase text-slate-400 mb-1 text-center">Sợi dây dài L gồm n bó sóng nối tiếp</div>
+                    <svg viewBox="0 0 360 115" class="w-full h-auto" role="img" aria-label="Sợi dây gồm ba bó sóng nối tiếp">
+                        <line x1="25" y1="50" x2="345" y2="50" stroke="#CBD5E1" stroke-width="1.5" stroke-dasharray="4 4" />
+                        <path d="M 35 50 Q 85 10 135 50 Q 185 90 235 50 Q 285 10 335 50" fill="none" stroke="#0F766E" stroke-width="2.8" />
+                        <path d="M 35 50 Q 85 90 135 50 Q 185 10 235 50 Q 285 90 335 50" fill="none" stroke="#0F766E" stroke-width="2" stroke-dasharray="4 4" opacity="0.45" />
+                        <circle cx="35" cy="50" r="4.5" fill="#E11D48" />
+                        <circle cx="135" cy="50" r="4.5" fill="#E11D48" />
+                        <circle cx="235" cy="50" r="4.5" fill="#E11D48" />
+                        <circle cx="335" cy="50" r="4.5" fill="#E11D48" />
+                        <line x1="35" y1="96" x2="335" y2="96" stroke="#334155" stroke-width="1.5" />
+                        <line x1="35" y1="91" x2="35" y2="101" stroke="#334155" stroke-width="1.5" />
+                        <line x1="335" y1="91" x2="335" y2="101" stroke="#334155" stroke-width="1.5" />
+                        <text x="185" y="110" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">Tổng chiều dài dây L gồm n bó</text>
+                    </svg>
+                </div>
+                <div class="lg:col-span-7 space-y-3">
+                    <span class="inline-block px-2.5 py-0.5 rounded-full bg-teal-100 text-teal-800 text-xs font-bold">Bước 2 • Liên hệ chiều dài dây L với n và λ</span>
+                    <h3 class="text-sm sm:text-base font-bold text-slate-900">Nếu dây có n bó sóng, chiều dài L liên hệ với n và λ như thế nào?</h3>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <button onclick="submitDiscoveryStep(2, 'n_lambda_2')" id="step2-n_lambda_2" class="step2-btn py-2.5 px-3 rounded-xl border border-slate-300 bg-white hover:border-teal-600 text-xs sm:text-sm font-mono font-bold text-slate-800 transition">L = nλ / 2</button>
+                        <button onclick="submitDiscoveryStep(2, 'n_lambda')" id="step2-n_lambda" class="step2-btn py-2.5 px-3 rounded-xl border border-slate-300 bg-white hover:border-teal-600 text-xs sm:text-sm font-mono font-bold text-slate-800 transition">L = nλ</button>
+                        <button onclick="submitDiscoveryStep(2, 'n_lambda_4')" id="step2-n_lambda_4" class="step2-btn py-2.5 px-3 rounded-xl border border-slate-300 bg-white hover:border-teal-600 text-xs sm:text-sm font-mono font-bold text-slate-800 transition">L = nλ / 4</button>
+                        <button onclick="submitDiscoveryStep(2, '2_lambda_n')" id="step2-2_lambda_n" class="step2-btn py-2.5 px-3 rounded-xl border border-slate-300 bg-white hover:border-teal-600 text-xs sm:text-sm font-mono font-bold text-slate-800 transition">L = 2λ / n</button>
+                    </div>
+                    <div id="step2Feedback" aria-live="polite" class="hidden rounded-xl p-3 text-xs sm:text-sm leading-relaxed"></div>
+                </div>
+            </div>
+
+            <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+                <div class="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-3.5 space-y-2">
+                    <div class="text-[11px] font-bold uppercase text-slate-400 text-center">Biến đổi từ liên hệ sóng cơ</div>
+                    <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-2 font-mono text-xs">
+                        <div class="flex items-center justify-between text-slate-700 border-b border-slate-200 pb-1.5"><span>① Công thức sóng:</span><span class="font-bold">v = λ · f</span></div>
+                        <div class="flex items-center justify-between text-slate-700 border-b border-slate-200 pb-1.5"><span>② Chiều dài dây:</span><span id="step3Chain2" class="font-bold text-slate-400">Hoàn thành Bước 2 để mở</span></div>
+                        <div id="step3Chain3Row" class="flex items-center justify-between rounded-lg px-2 py-1.5 bg-slate-100 text-slate-500"><span>③ Kết quả biến đổi:</span><span id="step3Chain3Text" class="font-bold">Chọn phương án bên phải</span></div>
+                    </div>
+                </div>
+                <div class="lg:col-span-7 space-y-3">
+                    <span class="inline-block px-2.5 py-0.5 rounded-full bg-teal-100 text-teal-800 text-xs font-bold">Bước 3 • Xác định tần số tạo sóng dừng</span>
+                    <h3 class="text-sm sm:text-base font-bold text-slate-900">Dựa vào <span class="font-mono text-teal-800">v = λf</span>, hãy biến đổi điều kiện vừa tìm được để xác định chiều dài <span class="font-mono">L</span> theo <span class="font-mono">v, f</span> và tần số <span class="font-mono">fₙ</span> ứng với mỗi số bó:</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <button onclick="submitDiscoveryStep(3, 'ok')" id="step3-ok" class="step3-btn py-2.5 px-3 rounded-xl border border-slate-300 bg-white hover:border-teal-600 text-xs font-mono font-bold text-slate-800 transition text-left">L = nv / (2f)  ⇒  fₙ = nv / (2L)</button>
+                        <button onclick="submitDiscoveryStep(3, 'w1')" id="step3-w1" class="step3-btn py-2.5 px-3 rounded-xl border border-slate-300 bg-white hover:border-teal-600 text-xs font-mono font-bold text-slate-800 transition text-left">L = nvf / 2  ⇒  fₙ = 2L / (nv)</button>
+                        <button onclick="submitDiscoveryStep(3, 'w2')" id="step3-w2" class="step3-btn py-2.5 px-3 rounded-xl border border-slate-300 bg-white hover:border-teal-600 text-xs font-mono font-bold text-slate-800 transition text-left">L = nv / f  ⇒  fₙ = nv / L</button>
+                        <button onclick="submitDiscoveryStep(3, 'w3')" id="step3-w3" class="step3-btn py-2.5 px-3 rounded-xl border border-slate-300 bg-white hover:border-teal-600 text-xs font-mono font-bold text-slate-800 transition text-left">L = v / (2nf)  ⇒  fₙ = v / (2nL)</button>
+                    </div>
+                    <div id="step3Feedback" aria-live="polite" class="hidden rounded-xl p-3 text-xs sm:text-sm leading-relaxed"></div>
+                </div>
+            </div>
+
+            <div id="lockedSummaryBanner" class="rounded-2xl bg-slate-100 border border-dashed border-slate-300 p-4 text-center text-xs sm:text-sm text-slate-600">🔒 Hoàn thành 3 câu hỏi khám phá ở trên để mở khóa bảng tổng kết và phần kiểm tra số liệu.</div>
+
+            <div id="unlockedSummaryPanel" class="hidden rounded-2xl bg-slate-900 text-slate-100 p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+                <div class="space-y-1">
+                    <div class="text-[11px] uppercase tracking-wider text-teal-300 font-bold">Điều kiện chiều dài dây</div>
+                    <div class="text-base sm:text-lg font-mono font-bold text-white">L = n · (λ / 2)</div>
+                    <p class="text-xs text-slate-300">n = 1, 2, 3, … là số bó sóng (cũng là số bụng). Số nút kể cả 2 đầu cố định là n + 1. Sách giáo khoa kí hiệu số bó là k.</p>
+                </div>
+                <div class="space-y-1">
+                    <div class="text-[11px] uppercase tracking-wider text-teal-300 font-bold">Biến đổi theo v = λf</div>
+                    <div class="text-base sm:text-lg font-mono font-bold text-white">L = (n · v) / (2f)</div>
+                    <p class="text-xs text-slate-300">Thế λ = v / f vào điều kiện chiều dài dây hai đầu cố định.</p>
+                </div>
+                <div class="space-y-1">
+                    <div class="text-[11px] uppercase tracking-wider text-amber-300 font-bold">Tần số tạo sóng dừng</div>
+                    <div class="text-base sm:text-lg font-mono font-bold text-amber-300">fₙ = (n · v) / (2L)</div>
+                    <p class="text-xs text-slate-300">Chỉ khi f bằng đúng các giá trị fₙ này trên dây mới có sóng dừng rõ nét.</p>
+                </div>
+                <div class="space-y-1">
+                    <div class="text-[11px] uppercase tracking-wider text-sky-300 font-bold">Tần số cơ bản</div>
+                    <div class="text-base sm:text-lg font-mono font-bold text-sky-300">f₁ = v / (2L),  fₙ = n · f₁</div>
+                    <p class="text-xs text-slate-300">Các tần số tạo sóng dừng cách đều nhau một khoảng f₁ (ứng với n = 1: dây có 1 bó).</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- PHẦN 4: KIỂM TRA SỐ LIỆU -->
+        <section id="verifySection" class="card-surface rounded-2xl p-5 sm:p-6 space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-200 pb-3.5">
+                <div>
+                    <span class="text-xs font-bold uppercase tracking-wider text-teal-700">Kiểm Thử Công Thức Bằng Số Liệu</span>
+                    <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5">Ghi Số Liệu • Tính Tay • So Sánh Với Mô Hình</h2>
+                </div>
+                <span id="verifyProgressBadge" class="px-3 py-1.5 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-xs font-mono font-bold self-start sm:self-auto">0 / 3 việc</span>
+            </div>
+
+            <div id="verifyLocked" class="rounded-2xl bg-slate-100 border border-dashed border-slate-300 p-4 text-center text-xs sm:text-sm text-slate-600">🔒 Phần này mở sau khi bạn tự rút ra công thức ở mục 3.</div>
+
+            <div id="verifyBody" class="hidden space-y-5">
+                <!-- 4a. Bảng số liệu -->
+                <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 sm:p-5 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h3 class="text-sm sm:text-base font-bold text-slate-900">A. Thử n = 1, 2, 3, 4 với cùng L và v</h3>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-[11px] text-slate-500">Đã ghi:</span>
+                            <span id="chip-1" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-200 text-slate-600">n=1</span>
+                            <span id="chip-2" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-200 text-slate-600">n=2</span>
+                            <span id="chip-3" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-200 text-slate-600">n=3</span>
+                            <span id="chip-4" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-200 text-slate-600">n=4</span>
+                        </div>
+                    </div>
+                    <p class="text-xs text-slate-600 leading-relaxed">Giữ nguyên L và v, dùng nút <em>"1 bó … 4 bó"</em> (hoặc chỉnh f tới khi có sóng dừng), rồi bấm ghi. Cột <strong>fₙ tính</strong> dùng công thức bạn vừa rút ra; <strong>độ lệch</strong> nhỏ chứng tỏ công thức khớp với mô hình.</p>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="recordRow()" class="px-3 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold transition">＋ Ghi số liệu hiện tại</button>
+                        <button onclick="clearRows()" class="px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-600 transition">Xóa bảng</button>
+                    </div>
+                    <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                        <table class="w-full text-xs font-mono text-center">
+                            <thead class="bg-slate-100 text-slate-600">
+                                <tr>
+                                    <th class="p-2">#</th><th class="p-2">L (m)</th><th class="p-2">v (m/s)</th><th class="p-2">Số bó n</th>
+                                    <th class="p-2">Số nút</th><th class="p-2">Số bụng</th><th class="p-2">f đo (Hz)</th><th class="p-2">fₙ tính (Hz)</th><th class="p-2">Lệch</th><th class="p-2"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="dataBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 4b. Đường cộng hưởng -->
+                <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 sm:p-5 space-y-2">
+                    <h3 class="text-sm sm:text-base font-bold text-slate-900">B. Đường cộng hưởng: biên độ dây theo tần số máy phát</h3>
+                    <p class="text-xs text-slate-600 leading-relaxed">Các đỉnh của đường cong là các tần số tạo sóng dừng của mô hình. Các vạch nét đứt là <strong>fₙ = nv/(2L)</strong> tính từ công thức: chúng trùng với đỉnh và cách đều nhau f₁. Vạch đỏ là f đang chọn.</p>
+                    <canvas id="resCanvas" class="w-full bg-white rounded-xl border border-slate-200" style="height:200px" aria-label="Đồ thị biên độ theo tần số"></canvas>
+                </div>
+
+                <div class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+                    <!-- 4c. Tính tay -->
+                    <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 sm:p-5 space-y-3">
+                        <h3 class="text-sm sm:text-base font-bold text-slate-900">C. Tính tay rồi đối chiếu (có đổi chiều)</h3>
+                        <div class="flex flex-wrap gap-1.5" role="group" aria-label="Chọn đại lượng cần tính">
+                            <button id="hand-f" onclick="setHandMode('f')" class="cam-btn">Tìm f (thuận)</button>
+                            <button id="hand-n" onclick="setHandMode('n')" class="cam-btn">Tìm n (đổi chiều)</button>
+                            <button id="hand-v" onclick="setHandMode('v')" class="cam-btn">Tìm v (đổi chiều)</button>
+                        </div>
+                        <p id="handProblem" class="rounded-xl bg-white border border-slate-200 p-3 text-xs sm:text-sm leading-relaxed"></p>
+                        <div class="flex gap-2">
+                            <input id="handInput" type="text" inputmode="decimal" placeholder="Kết quả của bạn" aria-label="Kết quả tính tay" class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono font-bold focus:outline-none focus:border-teal-600" onkeydown="if(event.key==='Enter')checkHand()" />
+                            <button onclick="checkHand()" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">Kiểm tra</button>
+                        </div>
+                        <div id="handFeedback" aria-live="polite" class="hidden rounded-xl p-3 text-xs sm:text-sm leading-relaxed"></div>
+                    </div>
+
+                    <!-- 4d. Gấp đôi L -->
+                    <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 sm:p-5 space-y-3">
+                        <h3 class="text-sm sm:text-base font-bold text-slate-900">D. Giữ n và v, tăng L gấp đôi</h3>
+                        <p class="text-xs text-slate-600 leading-relaxed">Mô hình giữ nguyên số bó n và v, đặt L₀ rồi 2L₀ (L₀ tối đa 1.5 m để 2L₀ không vượt 3 m) và tự dò lại tần số.</p>
+                        <button onclick="runDoubleL()" class="px-3 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold transition">▶ Chạy thí nghiệm L → 2L</button>
+                        <div id="doubleResult" aria-live="polite" class="hidden rounded-xl bg-white border border-slate-200 p-3 text-xs sm:text-sm leading-relaxed font-mono"></div>
+                        <div id="doubleQ" class="hidden space-y-2">
+                            <p class="text-xs sm:text-sm font-bold text-slate-900">Vì sao tần số giảm một nửa?</p>
+                            <div class="grid grid-cols-1 gap-2">
+                                <button onclick="answerDouble('w1')" id="dq-w1" class="dq-btn text-left py-2 px-3 rounded-xl border border-slate-300 bg-white hover:border-teal-600 text-xs font-semibold transition">Vì tốc độ truyền sóng v giảm một nửa</button>
+                                <button onclick="answerDouble('ok')" id="dq-ok" class="dq-btn text-left py-2 px-3 rounded-xl border border-slate-300 bg-white hover:border-teal-600 text-xs font-semibold transition">Vì n và v không đổi, L gấp đôi nên λ = 2L/n gấp đôi, mà f = v/λ nên f giảm một nửa</button>
+                                <button onclick="answerDouble('w2')" id="dq-w2" class="dq-btn text-left py-2 px-3 rounded-xl border border-slate-300 bg-white hover:border-teal-600 text-xs font-semibold transition">Vì dây dài hơn thì biên độ dao động lớn hơn</button>
+                                <button onclick="answerDouble('w3')" id="dq-w3" class="dq-btn text-left py-2 px-3 rounded-xl border border-slate-300 bg-white hover:border-teal-600 text-xs font-semibold transition">Vì số bó sóng tăng gấp đôi</button>
+                            </div>
+                            <div id="doubleFeedback" aria-live="polite" class="hidden rounded-xl p-3 text-xs sm:text-sm leading-relaxed"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4e. Đối chiếu SGK -->
+                <details class="rounded-2xl bg-white border border-slate-200 p-4 text-xs sm:text-sm leading-relaxed text-slate-700">
+                    <summary class="font-bold text-slate-900">E. Đối chiếu với Bài 13 – Sóng dừng (Vật lí 11, Kết nối tri thức)</summary>
+                    <ul class="list-disc pl-5 mt-2 space-y-1">
+                        <li><strong>Sóng tới + sóng phản xạ</strong> cùng biên độ, cùng tần số giao thoa tạo sóng dừng → bật <em>"Sóng tới &amp; phản xạ"</em> trên mô hình.</li>
+                        <li><strong>Nút</strong>: hai sóng ngược pha, điểm đứng yên. <strong>Bụng</strong>: hai sóng cùng pha, biên độ cực đại (bằng 2 lần biên độ sóng tới). Đầu cố định luôn là nút.</li>
+                        <li>Khoảng cách hai nút (hoặc hai bụng) liên tiếp là λ/2; nút – bụng liền kề là λ/4.</li>
+                        <li>Hai đầu cố định: <strong>L = nλ/2</strong> (SGK dùng k = 1, 2, 3, …); số bụng = số bó = n; số nút = n + 1.</li>
+                        <li>Các điểm trong cùng một bó dao động cùng pha; hai bó liền kề dao động ngược pha.</li>
+                        <li class="text-slate-500">Mô hình này chỉ xét dây <strong>hai đầu cố định</strong>. Trường hợp một đầu cố định, một đầu tự do (L = (2k+1)λ/4) không nằm trong phạm vi bảng chấm. Nhóm nên đối chiếu lại trang sách khi báo cáo.</li>
+                    </ul>
+                </details>
+            </div>
+        </section>
+
+        <!-- PHẦN 5: NHẬT KÍ AI, PHÂN CÔNG, TRÌNH DIỄN -->
+        <section id="reportSection" class="card-surface rounded-2xl p-5 sm:p-6 space-y-5">
+            <div class="border-b border-slate-200 pb-3.5">
+                <span class="text-xs font-bold uppercase tracking-wider text-teal-700">Hồ Sơ Nhóm • Nhật Kí AI • Báo Cáo</span>
+                <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5">Nhật Kí Sử Dụng AI, Phân Công Và Trình Diễn</h2>
+                <p class="text-xs text-slate-500 mt-1">Nội dung tự lưu trong trình duyệt này. Mục có dấu (mẫu) là gợi ý điền sẵn: nhóm cần sửa lại cho đúng với thực tế của nhóm.</p>
+            </div>
+
+            <div class="space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="text-sm sm:text-base font-bold text-slate-900">Nhật kí AI &amp; chỉnh sửa</h3>
+                    <div class="flex gap-2">
+                        <button onclick="addLogEntry()" class="px-3 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold transition">＋ Thêm lần ghi</button>
+                        <button onclick="copyReportText()" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 transition">📋 Sao chép toàn bộ hồ sơ</button>
+                    </div>
+                </div>
+                <div id="aiLogList" class="space-y-3"></div>
+            </div>
+
+            <div class="space-y-2">
+                <h3 class="text-sm sm:text-base font-bold text-slate-900">Phân công từng thành viên</h3>
+                <div id="teamBody" class="grid grid-cols-1 md:grid-cols-2 gap-2"></div>
+            </div>
+
+            <div class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+                <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-2">
+                    <h3 class="text-sm sm:text-base font-bold text-slate-900">Kịch bản trình diễn một phép thử</h3>
+                    <ol class="list-decimal pl-5 text-xs sm:text-sm text-slate-700 space-y-1 leading-relaxed">
+                        <li>Bấm <strong>🎲 Câu hỏi mới</strong>: kí hiệu bị ẩn. Cả nhóm nhìn hình và dự đoán số nút, số bụng.</li>
+                        <li>Bấm <strong>Kiểm tra &amp; Hiện kí hiệu</strong>, đối chiếu. Bật <strong>Sóng tới &amp; phản xạ</strong> để giải thích vì sao có nút.</li>
+                        <li>Đọc khoảng cách hai nút liên tiếp và λ: d = λ/2 → suy ra L = nλ/2.</li>
+                        <li>Tính tay fₙ = nv/(2L), so với f máy phát. Ghi vào bảng số liệu.</li>
+                        <li>Chạy thí nghiệm L → 2L và giải thích vì sao f giảm một nửa.</li>
+                    </ol>
+                </div>
+                <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-2">
+                    <h3 class="text-sm sm:text-base font-bold text-slate-900">Câu hỏi giáo viên có thể hỏi</h3>
+                    <div class="space-y-1.5 text-xs sm:text-sm text-slate-700 leading-relaxed">
+                        <details class="rounded-lg bg-white border border-slate-200 px-3 py-2"><summary class="font-semibold">Vì sao hai đầu dây luôn là nút?</summary><p class="mt-1">Đầu cố định không thể dao động. Tại đó sóng tới và sóng phản xạ ngược pha nên triệt tiêu. (Đầu máy rung dao động rất nhỏ so với bụng nên coi gần đúng là nút.)</p></details>
+                        <details class="rounded-lg bg-white border border-slate-200 px-3 py-2"><summary class="font-semibold">Vì sao chỉ một số tần số mới có sóng dừng?</summary><p class="mt-1">Cần L = nλ/2, tức f = nv/(2L). Với f khác, sóng tới và sóng phản xạ không cộng hưởng nên biên độ nhỏ và không có nút – bụng ổn định.</p></details>
+                        <details class="rounded-lg bg-white border border-slate-200 px-3 py-2"><summary class="font-semibold">Hai điểm trên dây dao động cùng pha hay ngược pha?</summary><p class="mt-1">Cùng một bó: cùng pha. Hai bó liền kề (hai điểm đối xứng qua một nút): ngược pha.</p></details>
+                        <details class="rounded-lg bg-white border border-slate-200 px-3 py-2"><summary class="font-semibold">Tăng lực căng dây thì fₙ thay đổi thế nào?</summary><p class="mt-1">Lực căng F tăng làm v = √(F/μ) tăng nên fₙ = nv/(2L) tăng (n, L giữ nguyên).</p></details>
+                        <details class="rounded-lg bg-white border border-slate-200 px-3 py-2"><summary class="font-semibold">Chuyển động trên màn hình có đúng tần số thật không?</summary><p class="mt-1">Không. Hình ảnh được làm chậm khoảng 16 lần để mắt quan sát. Số liệu f, L, v, λ là số thật của mô hình.</p></details>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. TRẠNG THÁI & VẬT LÍ
+        // =========================================================================
+        const MAXN = 12;          // số bó tối đa vẽ kí hiệu nút/bụng
+        const EPS = 0.12;         // độ rộng đỉnh cộng hưởng (ma sát/tắt dần)
+        const F_MIN = 1, F_MAX = 120;
+        const MU = 0.01;          // khối lượng riêng dài của dây (kg/m), chỉ để suy ra lực căng F = μv²
+        const $ = (id) => document.getElementById(id);
+        const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+        const SUB = ['', '₁', '₂', '₃', '₄', '₅', '₆', '₇', '₈', '₉'];
+
+        const state = {
+            L: 2.0, v: 40.0, f: 20.0,
+            isPlaying: true, isSlow: false, showLabels: false, showWaves: false,
+            isZoomed: false, autoRotate: false, simTime: 0,
+            stepsDone: { 1: false, 2: false, 3: false },
+            predTotal: 0, predOk: 0,
+            rows: [], handMode: 'f', hand: null, reverseOk: false, doubleRan: false, doubleOk: false
+        };
+
+        function storeGet(key, def) { try { const s = localStorage.getItem(key); return s ? JSON.parse(s) : def; } catch (e) { return def; } }
+        function storeSet(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* bỏ qua nếu trình duyệt chặn */ } }
+
+        let toastTimeout = null;
+        function showToast(msg) {
+            const el = $('labToast');
+            el.textContent = msg;
+            el.classList.remove('opacity-0', 'translate-y-2');
+            el.classList.add('opacity-100', 'translate-y-0');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                el.classList.remove('opacity-100', 'translate-y-0');
+                el.classList.add('opacity-0', 'translate-y-2');
+            }, 2800);
+        }
+
+        // Dây hai đầu cố định, f1 = v/(2L). Có sóng dừng khi f ≈ n·f1.
+        // gain = biên độ tương đối so với cộng hưởng (đường cong cộng hưởng có tắt dần).
+        // Biên độ lớn nhất trên dây so với lúc cộng hưởng, theo r = f/f₁ (r < 0.5: biên độ cực đại nằm ngay đầu máy rung)
+        function gainAt(r) {
+            const s = Math.sin(Math.PI * r);
+            return EPS * (r >= 0.5 ? 1 : s) / Math.hypot(s, EPS);
+        }
+        function evaluateResonanceState(f = state.f) {
+            const f1 = state.v / (2 * state.L);
+            const ratio = f / f1;
+            const n = Math.max(1, Math.round(ratio));
+            const gain = gainAt(ratio);
+            return { f1, ratio, nearestN: n, exactFn: n * f1, gain, isStandingWave: Math.abs(ratio - n) <= 0.04 };
+        }
+
+        // =========================================================================
+        // 2. KHÔNG GIAN 3D
+        // =========================================================================
+        const wrapper = $('lab3DWrapper');
+        const overlay3D = $('labelsOverlay3D');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xE8EFF7);
+        scene.fog = new THREE.Fog(0xE8EFF7, 24, 52);
+
+        const camera = new THREE.PerspectiveCamera(36, wrapper.clientWidth / wrapper.clientHeight, 0.1, 100);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(wrapper.clientWidth, wrapper.clientHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        wrapper.insertBefore(renderer.domElement, overlay3D);
+
+        scene.add(new THREE.HemisphereLight(0xFFFFFF, 0xCBD5E1, 0.7));
+        const dirLight = new THREE.DirectionalLight(0xFFFFFF, 0.6);
+        dirLight.position.set(5, 11, 8);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.set(2048, 2048);
+        dirLight.shadow.camera.near = 1;
+        dirLight.shadow.camera.far = 30;
+        Object.assign(dirLight.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9 });
+        scene.add(dirLight);
+
+        // Camera quỹ đạo có làm mượt: cam bám theo camGoal
+        const cam = { theta: 0.28, phi: 1.34, radius: 8.6 };
+        const camGoal = { ...cam };
+        const camTarget = new THREE.Vector3(-1.5, 1.05, 0);
+        let isDragging = false;
+        let prevMouse = { x: 0, y: 0 };
+        const CAM_PRESETS = {
+            front: [0.0, 1.48, 8.2],
+            iso: [0.28, 1.34, 8.6],
+            top: [0.0, 0.14, 9.5],
+            side: [-1.2, 1.42, 8.0]
+        };
+
+        function updateCameraPosition() {
+            camera.position.set(
+                camTarget.x + cam.radius * Math.sin(cam.phi) * Math.sin(cam.theta),
+                camTarget.y + cam.radius * Math.cos(cam.phi),
+                camTarget.z + cam.radius * Math.sin(cam.phi) * Math.cos(cam.theta)
+            );
+            camera.lookAt(camTarget);
+        }
+
+        function markCamButtons(active) {
+            Object.keys(CAM_PRESETS).forEach((k) => $('cam-' + k).classList.toggle('on', k === active));
+        }
+
+        function setCameraPreset(mode) {
+            [camGoal.theta, camGoal.phi, camGoal.radius] = CAM_PRESETS[mode];
+            state.autoRotate = false;
+            refreshAutoRotateBtn();
+            markCamButtons(mode);
+        }
+
+        function toggleAutoRotate() {
+            state.autoRotate = !state.autoRotate;
+            refreshAutoRotateBtn();
+            if (state.autoRotate) markCamButtons(null);
+        }
+        function refreshAutoRotateBtn() {
+            const b = $('btnAutoRotate');
+            b.textContent = state.autoRotate ? '⟳ Tự xoay: BẬT' : '⟳ Tự xoay: TẮT';
+            b.classList.toggle('on', state.autoRotate);
+        }
+
+        wrapper.addEventListener('pointerdown', (e) => {
+            isDragging = true;
+            prevMouse = { x: e.clientX, y: e.clientY };
+            try { wrapper.setPointerCapture(e.pointerId); } catch (err) { /* bỏ qua */ }
+        });
+        wrapper.addEventListener('pointermove', (e) => {
+            if (!isDragging) return;
+            camGoal.theta -= (e.clientX - prevMouse.x) * 0.0065;
+            camGoal.phi = clamp(camGoal.phi - (e.clientY - prevMouse.y) * 0.0065, 0.12, 1.56);
+            prevMouse = { x: e.clientX, y: e.clientY };
+            markCamButtons(null);
+        });
+        ['pointerup', 'pointercancel'].forEach((ev) => wrapper.addEventListener(ev, () => { isDragging = false; }));
+        wrapper.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            camGoal.radius = clamp(camGoal.radius + e.deltaY * 0.006, 4.5, 16.5);
+        }, { passive: false });
+        wrapper.addEventListener('dblclick', () => setCameraPreset('iso'));
+
+        // =========================================================================
+        // 3. BÀN THÍ NGHIỆM, MÁY PHÁT, THƯỚC, NGƯỜI GIỮ DÂY
+        // =========================================================================
+        const LEFT_X = -3.3;
+        const UNIT_PER_M = 2.1;   // 1.0 m = 2.1 đơn vị 3D
+        const STRING_Y = 1.25;
+
+        const benchMesh = new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.36, 3.6), new THREE.MeshStandardMaterial({ color: 0xD7BA97, roughness: 0.65 }));
+        benchMesh.position.set(0.5, -0.18, 0);
+        benchMesh.receiveShadow = true;
+        scene.add(benchMesh);
+        const benchEdge = new THREE.Mesh(new THREE.BoxGeometry(13.66, 0.12, 3.66), new THREE.MeshStandardMaterial({ color: 0x64748B, roughness: 0.4, metalness: 0.3 }));
+        benchEdge.position.set(0.5, -0.12, 0); // thấp hơn mặt bàn để chỉ lộ viền, không che mặt gỗ
+        scene.add(benchEdge);
+
+        // Tấm nền kẻ ô phía sau: tạo chiều sâu và hứng bóng của dây
+        const gridCanvas = document.createElement('canvas');
+        gridCanvas.width = 1024; gridCanvas.height = 256;
+        const gCtx = gridCanvas.getContext('2d');
+        gCtx.fillStyle = '#F8FAFC'; gCtx.fillRect(0, 0, 1024, 256);
+        gCtx.strokeStyle = '#DCE5EF'; gCtx.lineWidth = 2;
+        for (let i = 0; i <= 1024; i += 64) { gCtx.beginPath(); gCtx.moveTo(i, 0); gCtx.lineTo(i, 256); gCtx.stroke(); }
+        for (let j = 0; j <= 256; j += 64) { gCtx.beginPath(); gCtx.moveTo(0, j); gCtx.lineTo(1024, j); gCtx.stroke(); }
+        const backBoard = new THREE.Mesh(new THREE.PlaneGeometry(14, 3.5), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(gridCanvas), roughness: 0.9 }));
+        backBoard.position.set(0.5, 1.75, -1.7);
+        backBoard.receiveShadow = true;
+        scene.add(backBoard);
+
+        // Thước 0 – 3.0 m, vạch mỗi 0.1 m, số mỗi 0.5 m
+        const rulerCanvas = document.createElement('canvas');
+        rulerCanvas.width = 1024; rulerCanvas.height = 128;
+        const rCtx = rulerCanvas.getContext('2d');
+        rCtx.fillStyle = '#FEF9C3'; rCtx.fillRect(0, 0, 1024, 128);
+        rCtx.strokeStyle = '#64748B'; rCtx.lineWidth = 4; rCtx.strokeRect(2, 2, 1020, 124);
+        rCtx.fillStyle = '#0F172A'; rCtx.font = 'bold 40px monospace'; rCtx.textAlign = 'center';
+        for (let dm = 0; dm <= 30; dm++) {
+            const x = 32 + (dm / 30) * 960;
+            rCtx.beginPath(); rCtx.moveTo(x, 0); rCtx.lineTo(x, dm % 5 === 0 ? 48 : 26); rCtx.stroke();
+            if (dm % 5 === 0) rCtx.fillText(`${(dm / 10).toFixed(1)}`, x, 100);
+        }
+        rCtx.font = 'bold 22px monospace'; rCtx.textAlign = 'right'; rCtx.fillText('m', 1010, 118);
+        const rulerLength3D = 3.0 * UNIT_PER_M + 0.4;
+        const rulerMesh = new THREE.Mesh(new THREE.BoxGeometry(rulerLength3D, 0.03, 0.55), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(rulerCanvas) }));
+        rulerMesh.position.set(LEFT_X + (3.0 * UNIT_PER_M) / 2, 0.016, 0.55);
+        rulerMesh.receiveShadow = true;
+        scene.add(rulerMesh);
+
+        const activeSpanBar = new THREE.Mesh(new THREE.BoxGeometry(1, 0.035, 0.22), new THREE.MeshStandardMaterial({ color: 0x0F766E, roughness: 0.3 }));
+        activeSpanBar.position.set(LEFT_X, 0.025, 0.18);
+        scene.add(activeSpanBar);
+
+        // Thanh đo khoảng cách hai nút liên tiếp (tím) đặt trước thước
+        const dMat = new THREE.MeshStandardMaterial({ color: 0x7C3AED, roughness: 0.3 });
+        const dBar = new THREE.Mesh(new THREE.BoxGeometry(1, 0.03, 0.05), dMat);
+        const dTickA = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, 0.05), dMat);
+        const dTickB = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, 0.05), dMat);
+        const dGroup = new THREE.Group();
+        dGroup.add(dBar, dTickA, dTickB);
+        dGroup.visible = false;
+        scene.add(dGroup);
+
+        const genGroup = new THREE.Group();
+        genGroup.position.set(-4.85, 0, 0);
+        scene.add(genGroup);
+        const genBox = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.05, 1.15), new THREE.MeshStandardMaterial({ color: 0x1E293B, roughness: 0.35, metalness: 0.25 }));
+        genBox.position.y = 0.525;
+        genBox.castShadow = true;
+        genGroup.add(genBox);
+
+        const lcdCanvas = document.createElement('canvas');
+        lcdCanvas.width = 512; lcdCanvas.height = 256;
+        const lcdCtx = lcdCanvas.getContext('2d');
+        const lcdTex = new THREE.CanvasTexture(lcdCanvas);
+        const lcdScreen = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 0.54), new THREE.MeshBasicMaterial({ map: lcdTex }));
+        lcdScreen.position.set(0, 0.66, 0.585);
+        genGroup.add(lcdScreen);
+
+        function refreshGeneratorLCD(res) {
+            lcdCtx.fillStyle = '#0F172A'; lcdCtx.fillRect(0, 0, 512, 256);
+            lcdCtx.strokeStyle = '#14B8A6'; lcdCtx.lineWidth = 8; lcdCtx.strokeRect(8, 8, 496, 240);
+            lcdCtx.fillStyle = '#5EEAD4'; lcdCtx.font = 'bold 28px sans-serif'; lcdCtx.textAlign = 'left';
+            lcdCtx.fillText('MÁY PHÁT TẦN SỐ', 30, 58);
+            lcdCtx.fillStyle = '#FFFFFF'; lcdCtx.font = 'bold 70px monospace';
+            lcdCtx.fillText(`${state.f.toFixed(2)} Hz`, 30, 152);
+            lcdCtx.fillStyle = res.isStandingWave ? '#34D399' : '#FBBF24'; lcdCtx.font = 'bold 26px sans-serif';
+            lcdCtx.fillText(res.isStandingWave ? 'TRẠNG THÁI: SÓNG DỪNG' : 'TRẠNG THÁI: ĐANG DÒ TẦN SỐ', 30, 212);
+            lcdTex.needsUpdate = true;
+        }
+
+        const vibBase = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.22, 24), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.5 }));
+        vibBase.position.set(LEFT_X, 0.11, 0);
+        vibBase.castShadow = true;
+        scene.add(vibBase);
+        const vibRod = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, STRING_Y, 16), new THREE.MeshStandardMaterial({ color: 0x94A3B8, metalness: 0.7, roughness: 0.2 }));
+        vibRod.position.set(LEFT_X, STRING_Y / 2, 0);
+        scene.add(vibRod);
+        const vibHead = new THREE.Mesh(new THREE.SphereGeometry(0.14, 20, 20), new THREE.MeshStandardMaterial({ color: 0x0F766E, roughness: 0.3 }));
+        vibHead.position.set(LEFT_X, STRING_Y, 0);
+        scene.add(vibHead);
+
+        // Đầu cố định bên phải + người giữ dây
+        const rightRigGroup = new THREE.Group();
+        scene.add(rightRigGroup);
+        const clampPost = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, STRING_Y + 0.12, 16), new THREE.MeshStandardMaterial({ color: 0x64748B, metalness: 0.6, roughness: 0.3 }));
+        clampPost.position.set(0, (STRING_Y + 0.12) / 2, 0);
+        clampPost.castShadow = true;
+        rightRigGroup.add(clampPost);
+        const clampBase = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.14, 0.45), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4 }));
+        clampBase.position.set(0, 0.07, 0);
+        rightRigGroup.add(clampBase);
+        const clampKnob = new THREE.Mesh(new THREE.SphereGeometry(0.12, 20, 20), new THREE.MeshStandardMaterial({ color: 0xE11D48, roughness: 0.3 }));
+        clampKnob.position.set(0, STRING_Y, 0);
+        rightRigGroup.add(clampKnob);
+
+        const girlGroup = new THREE.Group();
+        girlGroup.position.set(0.62, 0, 0.08);
+        rightRigGroup.add(girlGroup);
+        const blazerMat = new THREE.MeshStandardMaterial({ color: 0x0EA5A4, roughness: 0.45 });
+        const skinMat = new THREE.MeshStandardMaterial({ color: 0xF7CFA8, roughness: 0.55 });
+        const hairMat = new THREE.MeshStandardMaterial({ color: 0x3B2114, roughness: 0.65 });
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.27, 0.92, 20), blazerMat);
+        torso.position.y = 0.85; torso.castShadow = true; girlGroup.add(torso);
+        const shirt = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.45, 0.06), new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.4 }));
+        shirt.position.set(-0.04, 1.05, 0.21); girlGroup.add(shirt);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 24, 24), skinMat);
+        head.position.set(0, 1.54, 0); head.castShadow = true; girlGroup.add(head);
+        const hairBack = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.26, 0.72, 20), hairMat);
+        hairBack.position.set(0.03, 1.32, -0.04); girlGroup.add(hairBack);
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.065, 0.64, 14), blazerMat);
+        arm.position.set(-0.32, 1.22, -0.04); arm.rotation.z = Math.PI / 2.2; girlGroup.add(arm);
+        const hand = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 16), skinMat);
+        hand.position.set(-0.62, STRING_Y, -0.08); girlGroup.add(hand);
+        const bouquet = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 16), new THREE.MeshStandardMaterial({ color: 0xF9A8D4, roughness: 0.5 }));
+        bouquet.position.set(-0.14, 0.95, 0.26); girlGroup.add(bouquet);
+
+        // =========================================================================
+        // 4. SỢI DÂY, NÚT / BỤNG, SÓNG TỚI & PHẢN XẠ (tạo sẵn một lần, chỉ cập nhật vị trí)
+        // =========================================================================
+        const SEGMENTS = 140;
+        const beadCount = 110;
+        const COL_ODD = new THREE.Color(0x0F766E), COL_EVEN = new THREE.Color(0x9333EA), COL_OFF = new THREE.Color(0xD97706);
+        const stringBeads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.046, 12, 12), new THREE.MeshStandardMaterial({ roughness: 0.25, metalness: 0.1 }), beadCount);
+        stringBeads.castShadow = true;
+        stringBeads.frustumCulled = false;
+        for (let b = 0; b < beadCount; b++) stringBeads.setColorAt(b, COL_ODD);
+        scene.add(stringBeads);
+
+        const WAVE_N = 100;
+        function makeWaveBeads(color) {
+            const m = new THREE.InstancedMesh(new THREE.SphereGeometry(0.03, 8, 8), new THREE.MeshBasicMaterial({ color }), WAVE_N);
+            m.frustumCulled = false;
+            m.visible = false;
+            scene.add(m);
+            return m;
+        }
+        const incBeads = makeWaveBeads(0x2563EB);
+        const refBeads = makeWaveBeads(0xEA580C);
+
+        const envMat = new THREE.LineDashedMaterial({ color: 0x0F766E, dashSize: 0.14, gapSize: 0.1, transparent: true, opacity: 0.42 });
+        function makeEnvLine() {
+            const g = new THREE.BufferGeometry();
+            g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((SEGMENTS + 1) * 3), 3));
+            const l = new THREE.Line(g, envMat);
+            l.frustumCulled = false;
+            scene.add(l);
+            return l;
+        }
+        const envTopLine = makeEnvLine();
+        const envBotLine = makeEnvLine();
+
+        // Nút (đỏ), bụng (vàng cam), đường gióng xuống thước: dùng chung hình học, chỉ bật/tắt hiển thị
+        const nodeGeo = new THREE.SphereGeometry(0.095, 20, 20), nodeMat = new THREE.MeshStandardMaterial({ color: 0xE11D48, roughness: 0.25 });
+        const antiGeo = new THREE.SphereGeometry(0.095, 20, 20), antiMat = new THREE.MeshStandardMaterial({ color: 0xF59E0B, roughness: 0.25 });
+        const nodeMeshes = [], antiMeshes = [];
+        for (let i = 0; i <= MAXN; i++) { const m = new THREE.Mesh(nodeGeo, nodeMat); m.visible = false; scene.add(m); nodeMeshes.push(m); }
+        for (let i = 0; i < MAXN; i++) { const m = new THREE.Mesh(antiGeo, antiMat); m.visible = false; scene.add(m); antiMeshes.push(m); }
+        const guideGeo = new THREE.BufferGeometry();
+        guideGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((MAXN + 1) * 6), 3));
+        const guideLines = new THREE.LineSegments(guideGeo, new THREE.LineBasicMaterial({ color: 0xE11D48, transparent: true, opacity: 0.5 }));
+        guideLines.frustumCulled = false;
+        guideLines.visible = false;
+        scene.add(guideLines);
+
+        // Nhãn HTML dùng lại (không tạo mới mỗi khung hình)
+        function makePill(cls) {
+            const el = document.createElement('div');
+            el.className = 'label-pill-3d ' + cls;
+            overlay3D.appendChild(el);
+            return el;
+        }
+        const nodePills = Array.from({ length: MAXN + 1 }, () => makePill('bg-rose-600 text-white border border-white'));
+        const antiPills = Array.from({ length: MAXN }, () => makePill('bg-amber-500 text-slate-950 border border-white'));
+        const dPill = makePill('bg-violet-600 text-white border border-white');
+        const allPills = [...nodePills, ...antiPills, dPill];
+
+        const tmpV = new THREE.Vector3();
+        const dummyObj = new THREE.Object3D();
+        function placePill(el, x, y, z, text) {
+            tmpV.set(x, y, z).project(camera);
+            if (tmpV.z > 1) { el.style.display = 'none'; return; }
+            el.style.display = 'block';
+            el.style.left = `${(tmpV.x * 0.5 + 0.5) * wrapper.clientWidth}px`;
+            el.style.top = `${(-tmpV.y * 0.5 + 0.5) * wrapper.clientHeight}px`;
+            if (el.textContent !== text) el.textContent = text;
+        }
+
+        function update3DStringAndMarkers(t) {
+            const span3D = state.L * UNIT_PER_M;
+            const rightX = LEFT_X + span3D;
+            rightRigGroup.position.x = rightX;
+            activeSpanBar.scale.x = span3D;
+            activeSpanBar.position.x = LEFT_X + span3D / 2;
+            girlGroup.position.y = Math.sin(t * 2.2) * 0.015;
+
+            const res = evaluateResonanceState();
+            const n = res.nearestN;
+            const omega = 0.4 * state.f; // tốc độ hiển thị làm chậm ≈ 16 lần so với thật (2π·f)
+            const swt = Math.sin(omega * t), cwt = Math.cos(omega * t);
+            vibHead.position.y = STRING_Y + 0.025 * swt;
+
+            // Dây dao động theo nghiệm sóng dừng có tắt dần: y = A·ε·sin(k(L−x))/(sin²kL+ε²)·(sin kL·cos ωt + ε·sin ωt)
+            // Đúng cộng hưởng (kL = nπ) cho y = A·sin(nπ(1−u))·sin ωt, đầu phải luôn là nút.
+            const baseAmp = state.isZoomed ? 0.82 : 0.65;
+            const A = Math.min(baseAmp, 0.45 * span3D / Math.max(1, res.ratio));
+            const s = Math.sin(Math.PI * res.ratio);
+            const D2 = s * s + EPS * EPS;
+            const st = res.isStandingWave;
+            for (let b = 0; b < beadCount; b++) {
+                const u = b / (beadCount - 1);
+                const sx = Math.sin(Math.PI * res.ratio * (1 - u));
+                const y = STRING_Y + A * EPS * sx / D2 * (s * cwt + EPS * swt);
+                dummyObj.position.set(LEFT_X + u * span3D, y, 0);
+                dummyObj.updateMatrix();
+                stringBeads.setMatrixAt(b, dummyObj.matrix);
+                stringBeads.setColorAt(b, st ? ((Math.min(n - 1, Math.floor(u * n)) % 2 === 0) ? COL_ODD : COL_EVEN) : COL_OFF);
+            }
+            stringBeads.instanceMatrix.needsUpdate = true;
+            stringBeads.instanceColor.needsUpdate = true;
+
+            // Đường bao cực đại
+            envTopLine.visible = envBotLine.visible = st;
+            if (st) {
+                const top = envTopLine.geometry.attributes.position.array, bot = envBotLine.geometry.attributes.position.array;
+                for (let i = 0; i <= SEGMENTS; i++) {
+                    const u = i / SEGMENTS, x = LEFT_X + u * span3D, env = A * Math.abs(Math.sin(n * Math.PI * u));
+                    top[i * 3] = bot[i * 3] = x;
+                    top[i * 3 + 1] = STRING_Y + env; bot[i * 3 + 1] = STRING_Y - env;
+                    top[i * 3 + 2] = bot[i * 3 + 2] = 0;
+                }
+                envTopLine.geometry.attributes.position.needsUpdate = true;
+                envBotLine.geometry.attributes.position.needsUpdate = true;
+                envTopLine.computeLineDistances();
+                envBotLine.computeLineDistances();
+            }
+
+            // Sóng tới (xanh) và sóng phản xạ (cam): tổng bằng đúng sóng dừng ở trên
+            const showW = st && state.showWaves;
+            incBeads.visible = refBeads.visible = showW;
+            if (showW) {
+                for (let k = 0; k < WAVE_N; k++) {
+                    const u = k / (WAVE_N - 1), th = n * Math.PI * (1 - u), x = LEFT_X + u * span3D;
+                    dummyObj.position.set(x, STRING_Y - (A / 2) * Math.cos(th + omega * t), 0.12);
+                    dummyObj.updateMatrix(); incBeads.setMatrixAt(k, dummyObj.matrix);
+                    dummyObj.position.set(x, STRING_Y + (A / 2) * Math.cos(th - omega * t), 0.12);
+                    dummyObj.updateMatrix(); refBeads.setMatrixAt(k, dummyObj.matrix);
+                }
+                incBeads.instanceMatrix.needsUpdate = refBeads.instanceMatrix.needsUpdate = true;
+            }
+
+            // Nút, bụng, đường gióng, thanh đo d và nhãn
+            const showL = st && state.showLabels && n <= MAXN;
+            const topView = cam.phi < 0.7; // nhìn từ trên: xếp nhãn theo chiều sâu thay vì chiều cao
+            allPills.forEach((p) => { if (p.style.display !== 'none') p.style.display = 'none'; });
+            nodeMeshes.forEach((m, i) => { m.visible = showL && i <= n; });
+            antiMeshes.forEach((m, i) => { m.visible = showL && i < n; });
+            guideLines.visible = showL;
+            dGroup.visible = showL;
+            if (showL) {
+                const g = guideGeo.attributes.position.array;
+                for (let k = 0; k <= n; k++) {
+                    const nx = LEFT_X + (k / n) * span3D;
+                    nodeMeshes[k].position.set(nx, STRING_Y, 0);
+                    g.set([nx, STRING_Y, 0, nx, 0.04, 0.55], k * 6);
+                    placePill(nodePills[k], nx, topView ? STRING_Y : STRING_Y - A - 0.26, topView ? 0.45 : 0, `N${k + 1}`);
+                }
+                guideGeo.setDrawRange(0, (n + 1) * 2);
+                guideGeo.attributes.position.needsUpdate = true;
+                for (let m = 0; m < n; m++) {
+                    const uA = (m + 0.5) / n, ax = LEFT_X + uA * span3D;
+                    const ay = STRING_Y + A * Math.sin(n * Math.PI * (1 - uA)) * swt;
+                    antiMeshes[m].position.set(ax, ay, 0);
+                    placePill(antiPills[m], ax, topView ? STRING_Y : STRING_Y + A + 0.26, topView ? -0.45 : 0, `Bụng ${m + 1}`);
+                }
+                const d3 = span3D / n;
+                dBar.scale.x = d3; dBar.position.set(LEFT_X + d3 / 2, 0.03, 1.0);
+                dTickA.position.set(LEFT_X, 0.06, 1.0); dTickB.position.set(LEFT_X + d3, 0.06, 1.0);
+                placePill(dPill, LEFT_X + d3 / 2, 0.3, 1.0, `d = ${(state.L / n).toFixed(2)} m`);
+            }
+        }
+
+        function resize3D() {
+            const w = wrapper.clientWidth, h = wrapper.clientHeight;
+            if (!w || !h) return;
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+        }
+
+        function toggleStageZoom() {
+            state.isZoomed = !state.isZoomed;
+            wrapper.classList.toggle('zoomed', state.isZoomed);
+            $('btnZoomStage').textContent = state.isZoomed ? '🗗 Thu gọn khung dây' : '🔍 Phóng to khung dây';
+        }
+
+        // =========================================================================
+        // 5. ĐỒNG BỘ GIAO DIỆN
+        // =========================================================================
+        const MODE_ON = 'py-2 rounded-xl border text-xs font-extrabold transition bg-teal-700 text-white border-teal-700';
+        const MODE_OFF = 'py-2 rounded-xl border text-xs font-extrabold transition bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200';
+
+        function syncUI() {
+            const res = evaluateResonanceState();
+            const st = res.isStandingWave, n = res.nearestN;
+            const rev = st && state.showLabels; // đã hiện đáp án
+            refreshGeneratorLCD(res);
+
+            $('readoutF').textContent = $('labelF').textContent = `${state.f.toFixed(2)} Hz`;
+            $('readoutL').textContent = $('labelL').textContent = `${state.L.toFixed(2)} m`;
+            $('readoutV').textContent = $('labelV').textContent = `${state.v.toFixed(1)} m/s`;
+            $('tensionNote').textContent = `Thay v bằng cách đổi lực căng dây: v = √(F/μ), với μ = ${MU} kg/m thì F ≈ ${(MU * state.v * state.v).toFixed(2)} N.`;
+            const pct = Math.round(res.gain * 100);
+            $('readoutAmp').textContent = `${pct} %`;
+            $('ampBar').style.width = `${pct}%`;
+            $('readoutLambda').textContent = rev ? `${(state.v / state.f).toFixed(2)} m` : '—';
+            $('readoutD').textContent = rev ? `${(state.L / n).toFixed(2)} m` : '—';
+
+            for (let m = 1; m <= 4; m++) $(`modeBtn-${m}`).className = (rev && n === m) ? MODE_ON : MODE_OFF;
+
+            const pill = $('statusPill'), predBadge = $('predStatusBadge');
+            const readoutState = $('readoutState');
+            if (st) {
+                pill.textContent = rev ? `✓ CÓ SÓNG DỪNG (${n} BÓ SÓNG)` : '✓ CÓ SÓNG DỪNG';
+                pill.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-600 text-white shadow-sm';
+                $('statusSubHint').textContent = rev ? 'Các nút đứng yên, hai bó liền kề dao động ngược pha' : 'Hãy quan sát, đếm số nút và số bụng rồi dự đoán';
+                $('labelMode').textContent = rev ? `${n} bó sóng` : '?';
+                readoutState.textContent = rev ? `${n + 1} nút • ${n} bụng` : 'Hãy đếm rồi dự đoán';
+                readoutState.className = 'text-xs sm:text-sm font-extrabold text-emerald-700 mt-1';
+                $('noStandingWaveNotice').classList.add('hidden');
+                $('predInstructionText').textContent = 'Kí hiệu đang ẩn. Quan sát hình sóng dừng 3D, dự đoán số nút (tính cả 2 đầu cố định) và số bụng, rồi bấm Kiểm tra. Bấm "Câu hỏi mới" để thử với một dây khác.';
+            } else {
+                pill.textContent = '⚠ CHƯA CÓ SÓNG DỪNG';
+                pill.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-amber-500 text-slate-950 shadow-sm';
+                $('statusSubHint').textContent = 'Biên độ nhỏ, không có nút – bụng ổn định';
+                $('labelMode').textContent = 'Chưa có sóng dừng';
+                readoutState.textContent = 'Không đếm nút, bụng';
+                readoutState.className = 'text-xs sm:text-sm font-extrabold text-amber-700 mt-1';
+                $('noStandingWaveNotice').classList.remove('hidden');
+                $('predInstructionText').textContent = 'Hiện chưa có sóng dừng nên không đếm được nút và bụng. Hãy chỉnh f (hoặc bấm "Dò tần số") để có sóng dừng trước khi dự đoán.';
+            }
+            const wb = $('btnToggleWaves'), lb = $('btnToggleLabels');
+            wb.disabled = lb.disabled = !st;
+            wb.classList.toggle('opacity-50', !st); lb.classList.toggle('opacity-50', !st);
+            wb.classList.toggle('cursor-not-allowed', !st); lb.classList.toggle('cursor-not-allowed', !st);
+            $('wavesHint').classList.toggle('hidden', !(st && state.showWaves));
+            if (st && state.showWaves) $('noStandingWaveNotice').classList.add('hidden');
+
+            predBadge.textContent = state.predTotal ? `Dự đoán đúng ${state.predOk} / ${state.predTotal} lần` : (st ? 'Chưa dự đoán' : 'Chưa có sóng dừng');
+            predBadge.className = 'px-2.5 py-0.5 rounded-full border text-[11px] font-bold ' + (st ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200');
+
+            refreshToggleButtons();
+            renderHandProblem();
+            drawResonance();
+            updateStepper();
+        }
+
+        function refreshToggleButtons() {
+            const lb = $('btnToggleLabels'), wb = $('btnToggleWaves');
+            lb.textContent = state.showLabels ? '● Kí hiệu Nút & Bụng: BẬT' : '○ Kí hiệu Nút & Bụng: TẮT';
+            lb.className = 'px-3 py-1.5 rounded-xl text-xs font-bold border transition ' + (state.showLabels ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100' : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200');
+            wb.textContent = state.showWaves ? '● Sóng tới & phản xạ: BẬT' : '○ Sóng tới & phản xạ: TẮT';
+            wb.className = 'px-3 py-1.5 rounded-xl text-xs font-bold border transition ' + (state.showWaves ? 'bg-sky-50 text-sky-800 border-sky-200 hover:bg-sky-100' : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200');
+            [lb, wb].forEach((b) => { if (b.disabled) b.classList.add('opacity-50', 'cursor-not-allowed'); });
+        }
+
+        // --- Trình tự 4 bước ---
+        function updateStepper() {
+            const done = {
+                1: state.predTotal > 0,
+                2: state.predTotal > 0 && state.showLabels,
+                3: state.stepsDone[1] && state.stepsDone[2] && state.stepsDone[3],
+                4: verifyDoneCount() === 3
+            };
+            let activeSet = false;
+            for (let i = 1; i <= 4; i++) {
+                const el = $('stp-' + i);
+                const isActive = !done[i] && !activeSet;
+                if (isActive) activeSet = true;
+                el.className = 'stp' + (done[i] ? ' done' : (isActive ? ' active' : ''));
+                el.querySelector('.dot').textContent = done[i] ? '✓' : String(i);
+            }
+        }
+
+        function setF(val) {
+            state.f = clamp(Number(Number(val).toFixed(2)), F_MIN, F_MAX);
+            $('sliderF').value = state.f;
+        }
+        function handleFreqInput(val) { state.f = Number(val); syncUI(); }
+        function nudgeF(d) { setF(state.f + d); syncUI(); }
+        function handleLengthInput(val) { state.L = Number(val); syncUI(); }
+        function handleSpeedInput(val) { state.v = Number(val); syncUI(); }
+
+        // Chọn n bó: đặt đúng f = n·v/(2L), không đổi v hay L của người dùng (n·f₁ ≤ 120 Hz với n ≤ 4)
+        function selectHarmonicMode(n) {
+            setF(n * state.v / (2 * state.L));
+            syncUI();
+        }
+        function tuneToStandingWave() {
+            selectHarmonicMode(clamp(evaluateResonanceState().nearestN, 1, 4));
+            showToast(`Đã dò được tần số tạo sóng dừng ổn định (${state.f.toFixed(2)} Hz).`);
+        }
+
+        function togglePlay() {
+            state.isPlaying = !state.isPlaying;
+            $('btnPlayPause').textContent = state.isPlaying ? '⏸ Tạm dừng' : '▶ Chạy tiếp';
+        }
+        function toggleSlow() {
+            state.isSlow = !state.isSlow;
+            const btn = $('btnSlow');
+            btn.textContent = state.isSlow ? 'Chậm: BẬT' : 'Chậm: TẮT';
+            btn.className = state.isSlow
+                ? 'px-2.5 py-1.5 rounded-xl bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold transition'
+                : 'px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition';
+        }
+
+        function toggleNodeAntinodeLabels() {
+            if (!evaluateResonanceState().isStandingWave) { showToast('Chưa có sóng dừng nên chưa hiển thị kí hiệu nút và bụng.'); return; }
+            state.showLabels = !state.showLabels;
+            syncUI();
+        }
+        function toggleWaves() {
+            if (!evaluateResonanceState().isStandingWave) { showToast('Chưa có sóng dừng nên chưa có sóng tới và sóng phản xạ cộng hưởng.'); return; }
+            state.showWaves = !state.showWaves;
+            syncUI();
+        }
+
+        // =========================================================================
+        // 6. DỰ ĐOÁN & ĐỐI CHIẾU
+        // =========================================================================
+        function checkUserPrediction() {
+            const res = evaluateResonanceState();
+            const box = $('predFeedbackBox');
+            box.classList.remove('hidden');
+            if (!res.isStandingWave) {
+                box.className = 'rounded-xl p-3 text-xs leading-relaxed bg-amber-50 border border-amber-200 text-amber-950';
+                box.innerHTML = '<strong>Chưa có sóng dừng:</strong> dây chỉ dao động biên độ nhỏ, không có nút đứng yên nên không đếm được nút và bụng. Hãy chỉnh <strong>f</strong> để có sóng dừng trước nhé.';
+                return;
+            }
+            const guessNodes = parseInt($('inputPredNodes').value, 10);
+            const guessAnti = parseInt($('inputPredAntinodes').value, 10);
+            if (Number.isNaN(guessNodes) || Number.isNaN(guessAnti)) {
+                box.classList.add('hidden');
+                showToast('Hãy nhập cả dự đoán số nút và số bụng trước khi kiểm tra.');
+                return;
+            }
+            if (res.nearestN > MAXN) {
+                box.className = 'rounded-xl p-3 text-xs leading-relaxed bg-amber-50 border border-amber-200 text-amber-950';
+                box.innerHTML = `Dây đang có ${res.nearestN} bó, quá nhiều để kí hiệu. Hãy giảm f hoặc chọn 1–4 bó.`;
+                return;
+            }
+            const expectedNodes = res.nearestN + 1, expectedAnti = res.nearestN;
+            const ok = guessNodes === expectedNodes && guessAnti === expectedAnti;
+            state.predTotal++;
+            if (ok) state.predOk++;
+            state.showLabels = true;
+            if (ok) {
+                box.className = 'rounded-xl p-3 text-xs leading-relaxed bg-emerald-50 border border-emerald-200 text-emerald-950';
+                box.innerHTML = `<strong>Chính xác!</strong> Trên dây có <strong>${expectedNodes} nút</strong> (kể cả 2 đầu cố định) và <strong>${expectedAnti} bụng sóng</strong>.`;
+            } else {
+                box.className = 'rounded-xl p-3 text-xs leading-relaxed bg-amber-50 border border-amber-200 text-amber-950';
+                box.innerHTML = `<strong>Đối chiếu trên dây:</strong> bạn dự đoán <em>${guessNodes} nút, ${guessAnti} bụng</em>, thực tế có <strong>${expectedNodes} nút</strong> và <strong>${expectedAnti} bụng</strong>. Gợi ý: số nút = số bụng + 1 vì hai đầu cố định đều là nút.`;
+            }
+            syncUI();
+        }
+
+        function resetUserPrediction() {
+            $('inputPredNodes').value = '';
+            $('inputPredAntinodes').value = '';
+            $('predFeedbackBox').classList.add('hidden');
+        }
+
+        // Câu hỏi mới: dây ngẫu nhiên có sóng dừng 1–4 bó, kí hiệu ẩn
+        function newChallenge() {
+            const cur = evaluateResonanceState().nearestN;
+            let n, L, v, f;
+            do {
+                n = 1 + Math.floor(Math.random() * 4);
+                L = Math.round((1 + Math.random() * 2) * 10) / 10;
+                v = 10 + Math.floor(Math.random() * 51);
+                f = n * v / (2 * L);
+            } while (f > F_MAX || (n === cur && Math.random() < 0.7));
+            state.L = L; state.v = v;
+            $('sliderL').value = L; $('sliderV').value = v;
+            setF(f);
+            state.showLabels = false;
+            state.showWaves = false;
+            resetUserPrediction();
+            syncUI();
+            showToast('Câu hỏi mới: hãy đếm số nút và số bụng trên dây.');
+        }
+
+        // =========================================================================
+        // 7. DẪN DẮT TÌM ĐIỀU KIỆN CÓ SÓNG DỪNG
+        // =========================================================================
+        const DISC = {
+            1: {
+                right: '1/2',
+                ok: '<strong>Chính xác!</strong> Hai nút liên tiếp cách nhau một nửa bước sóng: <strong>λ / 2</strong>.',
+                bad: '<strong>Chưa đúng.</strong> Một bước sóng hoàn chỉnh gồm 2 bó sóng liên tiếp, nên chiều dài 1 bó sóng bằng <strong>λ / 2</strong>. Hãy đối chiếu thanh tím (d) với λ trên mô hình.'
+            },
+            2: {
+                right: 'n_lambda_2',
+                ok: '<strong>Đúng rồi!</strong> Dây có <strong>n</strong> bó sóng, mỗi bó dài <strong>λ / 2</strong> nên <strong>L = nλ / 2</strong> (n = 1, 2, 3, …).',
+                bad: '<strong>Thử lại nhé!</strong> Hãy nhân số bó sóng <strong>n</strong> với chiều dài của một bó sóng (<strong>λ / 2</strong>).'
+            },
+            3: {
+                right: 'ok',
+                ok: '<strong>Hoàn toàn chính xác!</strong> Từ <strong>v = λf</strong> rút ra <strong>λ = v/f</strong>, thế vào <strong>L = nλ/2</strong> được <strong>L = nv/(2f)</strong>, suy ra <strong>fₙ = nv/(2L)</strong>.',
+                bad: '<strong>Chưa đúng phép biến đổi.</strong> Hãy thay <strong>λ = v / f</strong> vào <strong>L = nλ / 2</strong> rồi rút ra <strong>fₙ</strong>.'
+            }
+        };
+        const BTN_BASE = { 1: 'step1-btn', 2: 'step2-btn', 3: 'step3-btn' };
+
+        function submitDiscoveryStep(step, choice) {
+            if (state.stepsDone[step]) return; // đã đúng thì khóa lại, giữ màu xanh
+            const fb = $(`step${step}Feedback`);
+            const cfg = DISC[step];
+            const right = choice === cfg.right;
+            const btn = $(`step${step}-${choice}`);
+            const left = step === 3 ? ' text-left' : '';
+            btn.className = `${BTN_BASE[step]} py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-mono font-bold transition text-white${left} ` + (right ? 'bg-emerald-600 border-emerald-600' : 'bg-rose-600 border-rose-600');
+            fb.classList.remove('hidden');
+            fb.className = 'rounded-xl p-3 text-xs sm:text-sm leading-relaxed border ' + (right ? 'bg-emerald-50 border-emerald-200 text-emerald-950' : 'bg-rose-50 border-rose-200 text-rose-950');
+            fb.innerHTML = right ? cfg.ok : cfg.bad;
+            if (right) {
+                state.stepsDone[step] = true;
+                document.querySelectorAll(`.${BTN_BASE[step]}`).forEach((b) => { b.disabled = true; });
+            }
+            if (step === 2 && right) {
+                $('step3Chain2').textContent = 'L = n · (λ / 2)';
+                $('step3Chain2').className = 'font-bold text-teal-800';
+            }
+            if (step === 3) {
+                const row3 = $('step3Chain3Row');
+                row3.className = 'flex items-center justify-between rounded-lg px-2 py-1.5 border ' + (right ? 'bg-emerald-100 text-emerald-950 border-emerald-300' : 'bg-rose-100 text-rose-900 border-rose-300');
+                $('step3Chain3Text').textContent = right ? 'L = nv/(2f)  ⇒  fₙ = nv/(2L)' : 'Biến đổi chưa chính xác';
+            }
+            updateDiscoveryUnlock();
+        }
+
+        function updateDiscoveryUnlock() {
+            const doneCount = [1, 2, 3].filter((s) => state.stepsDone[s]).length;
+            $('discoveryProgressBadge').textContent = `Đã khám phá: ${doneCount} / 3 bước`;
+            const allDone = doneCount === 3;
+            $('lockedSummaryBanner').classList.toggle('hidden', allDone);
+            $('unlockedSummaryPanel').classList.toggle('hidden', !allDone);
+            $('verifyLocked').classList.toggle('hidden', allDone);
+            $('verifyBody').classList.toggle('hidden', !allDone);
+            if (allDone) { renderTable(); renderHandProblem(); drawResonance(); }
+            updateStepper();
+        }
+
+        // =========================================================================
+        // 8. KIỂM TRA SỐ LIỆU
+        // =========================================================================
+        function verifyDoneCount() {
+            const tableDone = [1, 2, 3, 4].every((m) => chipDone(m));
+            return (tableDone ? 1 : 0) + (state.reverseOk ? 1 : 0) + (state.doubleOk ? 1 : 0);
+        }
+        function chipDone(m) {
+            const base = state.rows[0];
+            return !!base && state.rows.some((r) => r.n === m && r.L === base.L && r.v === base.v);
+        }
+
+        function recordRow() {
+            const res = evaluateResonanceState();
+            if (!res.isStandingWave) { showToast('Chưa có sóng dừng: hãy chỉnh f hoặc bấm "Dò tần số" rồi ghi.'); return; }
+            if (state.rows.length >= 12) { showToast('Bảng đã đủ 12 dòng. Hãy xóa bớt.'); return; }
+            state.rows.push({ L: state.L, v: state.v, n: res.nearestN, f: state.f });
+            renderTable();
+        }
+        function removeRow(i) { state.rows.splice(i, 1); renderTable(); }
+        function clearRows() { state.rows = []; renderTable(); }
+
+        function renderTable() {
+            const tb = $('dataBody');
+            tb.innerHTML = state.rows.length ? '' : '<tr><td colspan="10" class="p-3 text-slate-400 font-sans">Chưa có dòng nào. Tạo sóng dừng rồi bấm "Ghi số liệu hiện tại".</td></tr>';
+            state.rows.forEach((r, i) => {
+                const fc = r.n * r.v / (2 * r.L), dev = (r.f - fc) / fc * 100;
+                const tr = document.createElement('tr');
+                tr.className = 'border-t border-slate-100';
+                tr.innerHTML = `<td class="p-2">${i + 1}</td><td class="p-2">${r.L.toFixed(2)}</td><td class="p-2">${r.v.toFixed(1)}</td><td class="p-2 font-bold">${r.n}</td>` +
+                    `<td class="p-2">${r.n + 1}</td><td class="p-2">${r.n}</td><td class="p-2">${r.f.toFixed(2)}</td><td class="p-2 text-amber-700 font-bold">${fc.toFixed(2)}</td>` +
+                    `<td class="p-2 ${Math.abs(dev) < 1 ? 'text-emerald-700' : 'text-rose-700'}">${dev >= 0 ? '+' : ''}${dev.toFixed(2)} %</td>` +
+                    `<td class="p-2"><button aria-label="Xóa dòng ${i + 1}" class="text-slate-400 hover:text-rose-600" onclick="removeRow(${i})">✕</button></td>`;
+                tb.appendChild(tr);
+            });
+            for (let m = 1; m <= 4; m++) {
+                const c = $(`chip-${m}`);
+                c.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold ' + (chipDone(m) ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600');
+            }
+            updateVerifyBadge();
+        }
+        function updateVerifyBadge() {
+            $('verifyProgressBadge').textContent = `${verifyDoneCount()} / 3 việc`;
+            updateStepper();
+        }
+
+        // --- Tính tay (thuận và đổi chiều) ---
+        function setHandMode(m) {
+            state.handMode = m;
+            $('handInput').value = '';
+            $('handFeedback').classList.add('hidden');
+            renderHandProblem();
+        }
+        function renderHandProblem() {
+            ['f', 'n', 'v'].forEach((k) => $('hand-' + k).classList.toggle('on', state.handMode === k));
+            const res = evaluateResonanceState();
+            const p = $('handProblem');
+            if (!res.isStandingWave) {
+                state.hand = null;
+                p.innerHTML = 'Hãy tạo một sóng dừng (bấm "Dò tần số") để có đề bài.';
+                return;
+            }
+            const n = res.nearestN, L = state.L.toFixed(2), v = state.v.toFixed(1), f = state.f.toFixed(2);
+            if (state.handMode === 'f') {
+                state.hand = { ans: n * state.v / (2 * state.L), unit: 'Hz', how: `fₙ = nv/(2L) = ${n}·${v}/(2·${L})` };
+                p.innerHTML = `Dây dài <strong>L = ${L} m</strong>, tốc độ truyền sóng <strong>v = ${v} m/s</strong>, có sóng dừng với <strong>n = ${n}</strong> bó. Tính tần số <strong>f</strong> (Hz).`;
+            } else if (state.handMode === 'n') {
+                state.hand = { ans: n, unit: '', how: `n = 2Lf/v = 2·${L}·${f}/${v} ≈ ${(2 * state.L * state.f / state.v).toFixed(2)} → n = ${n}`, integer: true };
+                p.innerHTML = `Dây dài <strong>L = ${L} m</strong>, <strong>v = ${v} m/s</strong>, máy phát <strong>f = ${f} Hz</strong> tạo sóng dừng. Tính <strong>số bó n</strong> (đổi chiều: từ f suy ra n).`;
+            } else {
+                state.hand = { ans: 2 * state.L * state.f / n, unit: 'm/s', how: `v = 2Lf/n = 2·${L}·${f}/${n}` };
+                p.innerHTML = `Dây dài <strong>L = ${L} m</strong> có <strong>n = ${n}</strong> bó khi <strong>f = ${f} Hz</strong>. Tính <strong>tốc độ truyền sóng v</strong> (m/s) (đổi chiều: từ f suy ra v).`;
+            }
+        }
+        function checkHand() {
+            const fb = $('handFeedback');
+            const h = state.hand;
+            if (!h) { showToast('Chưa có sóng dừng để ra đề.'); return; }
+            const x = parseFloat($('handInput').value.replace(',', '.'));
+            if (Number.isNaN(x)) { showToast('Hãy nhập một số.'); return; }
+            const ok = h.integer ? x === h.ans : Math.abs(x - h.ans) <= Math.max(0.02 * Math.abs(h.ans), 0.01);
+            fb.classList.remove('hidden');
+            fb.className = 'rounded-xl p-3 text-xs sm:text-sm leading-relaxed border ' + (ok ? 'bg-emerald-50 border-emerald-200 text-emerald-950' : 'bg-amber-50 border-amber-200 text-amber-950');
+            fb.innerHTML = ok
+                ? `<strong>Khớp với mô hình!</strong> ${h.how} = <strong>${h.integer ? h.ans : h.ans.toFixed(2)} ${h.unit}</strong>.`
+                : `<strong>Chưa khớp.</strong> Gợi ý cách tính: ${h.how}. Kiểm tra lại phép tính và đơn vị.`;
+            if (ok && state.handMode !== 'f') state.reverseOk = true;
+            updateVerifyBadge();
+        }
+
+        // --- Gấp đôi L ---
+        function runDoubleL() {
+            const n = clamp(evaluateResonanceState().nearestN, 1, 4);
+            const L0 = Math.min(1.5, Math.round(state.L * 10) / 10);
+            state.L = L0;
+            setF(n * state.v / (2 * L0));
+            const fA = state.f, f1A = state.v / (2 * L0);
+            state.L = Number((2 * L0).toFixed(1));
+            setF(n * state.v / (2 * state.L));
+            const fB = state.f;
+            $('sliderL').value = state.L;
+            state.showLabels = false; // dựa vào hình để quan sát, không hiện đáp án sẵn
+            const box = $('doubleResult');
+            box.classList.remove('hidden');
+            box.innerHTML = `n = ${n} (không đổi), v = ${state.v.toFixed(1)} m/s (không đổi)<br>` +
+                `L₀ = ${L0.toFixed(2)} m → f = ${fA.toFixed(2)} Hz<br>` +
+                `2L₀ = ${state.L.toFixed(2)} m → f = ${fB.toFixed(2)} Hz<br>` +
+                `<strong class="text-teal-800">f(2L₀) / f(L₀) = ${(fB / fA).toFixed(2)}</strong>`;
+            $('doubleQ').classList.remove('hidden');
+            state.doubleRan = true;
+            syncUI();
+        }
+        function answerDouble(choice) {
+            if (state.doubleOk) return;
+            const fb = $('doubleFeedback');
+            const right = choice === 'ok';
+            $('dq-' + choice).className = 'dq-btn text-left py-2 px-3 rounded-xl border text-xs font-semibold transition text-white ' + (right ? 'bg-emerald-600 border-emerald-600' : 'bg-rose-600 border-rose-600');
+            fb.classList.remove('hidden');
+            fb.className = 'rounded-xl p-3 text-xs sm:text-sm leading-relaxed border ' + (right ? 'bg-emerald-50 border-emerald-200 text-emerald-950' : 'bg-rose-50 border-rose-200 text-rose-950');
+            fb.innerHTML = right
+                ? '<strong>Đúng!</strong> Với n bó, <strong>λ = 2L/n</strong>. L gấp đôi (n không đổi) thì λ gấp đôi; v do lực căng quyết định nên không đổi. Từ <strong>f = v/λ</strong>, f giảm một nửa. Khớp với <strong>fₙ = nv/(2L)</strong>: f tỉ lệ nghịch với L.'
+                : '<strong>Chưa đúng.</strong> v phụ thuộc lực căng và khối lượng dây chứ không phụ thuộc L. Hãy xét λ = 2L/n và f = v/λ khi n, v không đổi.';
+            if (right) { state.doubleOk = true; document.querySelectorAll('.dq-btn').forEach((b) => { b.disabled = true; }); }
+            updateVerifyBadge();
+        }
+
+        // --- Đường cộng hưởng ---
+        function drawResonance() {
+            const cv = $('resCanvas');
+            if (!cv || !cv.clientWidth || $('verifyBody').classList.contains('hidden')) return;
+            const dpr = Math.min(window.devicePixelRatio || 1, 2), W = cv.clientWidth, H = cv.clientHeight;
+            if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+            const c = cv.getContext('2d');
+            c.setTransform(dpr, 0, 0, dpr, 0, 0);
+            c.clearRect(0, 0, W, H);
+            const res = evaluateResonanceState();
+            const xmax = Math.min(F_MAX, 4.6 * res.f1);
+            const pad = { l: 40, r: 12, t: 22, b: 30 }, pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+            const X = (f) => pad.l + f / xmax * pw, Y = (g) => pad.t + (1 - g) * ph;
+            c.font = '11px "Be Vietnam Pro", sans-serif';
+            c.strokeStyle = '#CBD5E1'; c.fillStyle = '#64748B'; c.lineWidth = 1;
+            c.beginPath(); c.moveTo(pad.l, pad.t); c.lineTo(pad.l, pad.t + ph); c.lineTo(pad.l + pw, pad.t + ph); c.stroke();
+            c.textAlign = 'right'; c.fillText('100%', pad.l - 4, Y(1) + 4); c.fillText('0', pad.l - 4, Y(0) + 4);
+            c.textAlign = 'center'; c.fillText('f (Hz)', pad.l + pw / 2, H - 4);
+            c.save(); c.translate(11, pad.t + ph / 2); c.rotate(-Math.PI / 2); c.fillText('Biên độ tương đối', 0, 0); c.restore();
+            // đường cong
+            c.beginPath();
+            for (let i = 0; i <= 400; i++) {
+                const f = xmax * i / 400, g = gainAt(f / res.f1);
+                if (i) c.lineTo(X(f), Y(g)); else c.moveTo(X(f), Y(g));
+            }
+            c.strokeStyle = '#0F766E'; c.lineWidth = 2; c.stroke();
+            // fₙ theo công thức
+            c.setLineDash([4, 4]); c.lineWidth = 1; c.strokeStyle = '#F59E0B'; c.fillStyle = '#B45309'; c.textAlign = 'center';
+            for (let n = 1; n * res.f1 <= xmax * 1.001; n++) {
+                const fx = n * res.f1;
+                c.beginPath(); c.moveTo(X(fx), pad.t); c.lineTo(X(fx), pad.t + ph); c.stroke();
+                c.fillText(`f${SUB[n] || n} = ${fx.toFixed(1)}`, clamp(X(fx), pad.l + 28, W - 30), pad.t - 7);
+                c.fillText(String(Math.round(fx * 10) / 10), X(fx), pad.t + ph + 13);
+            }
+            c.setLineDash([]);
+            // f hiện tại
+            c.strokeStyle = '#E11D48'; c.lineWidth = 2;
+            c.beginPath(); c.moveTo(X(Math.min(state.f, xmax)), pad.t); c.lineTo(X(Math.min(state.f, xmax)), pad.t + ph); c.stroke();
+        }
+
+        // =========================================================================
+        // 9. NHẬT KÍ AI, PHÂN CÔNG, SAO CHÉP HỒ SƠ
+        // =========================================================================
+        const LOG_FIELDS = [
+            ['tool', 'Công cụ AI'], ['prompt', 'Câu lệnh (prompt) thực tế'], ['result', 'Kết quả của phiên bản này'],
+            ['issue', 'Điểm cần sửa nhóm phát hiện'], ['request', 'Yêu cầu chỉnh sửa đã gửi AI'], ['recheck', 'Kiểm tra lại sau khi sửa']
+        ];
+        const LOG_DEFAULT = [
+            {
+                tool: '(mẫu) Claude (Anthropic)',
+                prompt: '(mẫu) "Nâng cấp tăng tiến mô hình dựa vào bộ khung ban đầu (đồ hoạ, tương tác, góc nhìn); dựa vào bảng chấm xem thông tin nào có/chưa có thì thêm, thông tin có rồi thì kiểm tra logic và so sánh với Bài 13 Sóng dừng sách Kết nối tri thức; cuối cùng đóng giả giáo viên Vật lí khó tính chấm dự án, bắt lỗi và sửa."',
+                result: '(mẫu) Bản nâng cấp: góc nhìn mượt (4 góc + tự xoay), bảng số liệu, đường cộng hưởng, sóng tới & phản xạ, tính tay có đổi chiều, thí nghiệm L gấp đôi, nhật kí AI.',
+                issue: '(mẫu) Nhóm phát hiện ở bản đầu: kí hiệu nút/bụng và số bó hiện sẵn nên không thể dự đoán trước.',
+                request: '(mẫu) "Ẩn kí hiệu và số bó khi chưa kiểm tra; thêm nút Câu hỏi mới để dự đoán nhiều lần."',
+                recheck: '(mẫu) Mở trang: kí hiệu tắt sẵn, dòng trạng thái không lộ số bó. Bấm Kiểm tra mới hiện. Đã đạt.'
+            }
+        ];
+        let aiLog = storeGet('sd3d_ailog_v2', LOG_DEFAULT);
+        let team = storeGet('sd3d_team_v2', [{ n: '', t: '' }, { n: '', t: '' }, { n: '', t: '' }, { n: '', t: '' }]);
+
+        function renderLog() {
+            const host = $('aiLogList');
+            host.innerHTML = '';
+            aiLog.forEach((entry, i) => {
+                const card = document.createElement('div');
+                card.className = 'rounded-2xl bg-slate-50 border border-slate-200 p-3 sm:p-4 space-y-2';
+                const head = document.createElement('div');
+                head.className = 'flex items-center justify-between';
+                head.innerHTML = `<span class="text-xs font-extrabold text-teal-800">Lần ${i + 1}</span>`;
+                const del = document.createElement('button');
+                del.textContent = '✕ Xóa lần này';
+                del.className = 'text-[11px] text-slate-400 hover:text-rose-600';
+                del.onclick = () => { aiLog.splice(i, 1); storeSet('sd3d_ailog_v2', aiLog); renderLog(); };
+                head.appendChild(del);
+                card.appendChild(head);
+                const grid = document.createElement('div');
+                grid.className = 'grid grid-cols-1 md:grid-cols-2 gap-2';
+                LOG_FIELDS.forEach(([key, label]) => {
+                    const wrap = document.createElement('label');
+                    wrap.className = 'block text-[11px] font-bold uppercase text-slate-500';
+                    wrap.textContent = label;
+                    const ta = document.createElement('textarea');
+                    ta.className = 'note mt-1 normal-case font-normal text-slate-800';
+                    ta.rows = key === 'tool' ? 2 : 3;
+                    ta.value = entry[key] || '';
+                    ta.oninput = () => { entry[key] = ta.value; storeSet('sd3d_ailog_v2', aiLog); };
+                    wrap.appendChild(ta);
+                    grid.appendChild(wrap);
+                });
+                card.appendChild(grid);
+                host.appendChild(card);
+            });
+        }
+        function addLogEntry() {
+            aiLog.push({ tool: '', prompt: '', result: '', issue: '', request: '', recheck: '' });
+            storeSet('sd3d_ailog_v2', aiLog);
+            renderLog();
+        }
+        function renderTeam() {
+            const host = $('teamBody');
+            host.innerHTML = '';
+            team.forEach((m, i) => {
+                const row = document.createElement('div');
+                row.className = 'grid grid-cols-5 gap-2';
+                const a = document.createElement('input'), b = document.createElement('input');
+                a.className = 'note col-span-2'; b.className = 'note col-span-3';
+                a.placeholder = `Thành viên ${i + 1}`; b.placeholder = 'Phần việc đã thực hiện';
+                a.setAttribute('aria-label', `Tên thành viên ${i + 1}`); b.setAttribute('aria-label', `Phần việc của thành viên ${i + 1}`);
+                a.value = m.n; b.value = m.t;
+                a.oninput = () => { m.n = a.value; storeSet('sd3d_team_v2', team); };
+                b.oninput = () => { m.t = b.value; storeSet('sd3d_team_v2', team); };
+                row.append(a, b);
+                host.appendChild(row);
+            });
+        }
+        function copyReportText() {
+            const lines = ['NHẬT KÍ AI'];
+            aiLog.forEach((e, i) => {
+                lines.push(`Lần ${i + 1}`);
+                LOG_FIELDS.forEach(([k, label]) => lines.push(`- ${label}: ${e[k] || ''}`));
+            });
+            lines.push('', 'PHÂN CÔNG');
+            team.forEach((m) => { if (m.n || m.t) lines.push(`- ${m.n}: ${m.t}`); });
+            lines.push('', 'SỐ LIỆU ĐÃ GHI (L, v, n, f đo, fₙ tính)');
+            state.rows.forEach((r) => lines.push(`- L=${r.L.toFixed(2)} m, v=${r.v.toFixed(1)} m/s, n=${r.n}, f=${r.f.toFixed(2)} Hz, fₙ=${(r.n * r.v / (2 * r.L)).toFixed(2)} Hz`));
+            const text = lines.join('\n');
+            (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(
+                () => showToast('Đã sao chép hồ sơ. Dán vào Word hoặc tài liệu của nhóm.'),
+                () => showToast('Trình duyệt chặn sao chép. Hãy chọn và sao chép thủ công.')
+            );
+        }
+
+        // =========================================================================
+        // 10. ĐẶT LẠI & VÒNG LẶP RENDER
+        // =========================================================================
+        function resetExperiment() {
+            Object.assign(state, {
+                L: 2.0, v: 40.0, f: 20.0, isPlaying: true, isSlow: false, showLabels: false, showWaves: false,
+                stepsDone: { 1: false, 2: false, 3: false }, predTotal: 0, predOk: 0,
+                rows: [], handMode: 'f', hand: null, reverseOk: false, doubleRan: false, doubleOk: false
+            });
+            $('sliderL').value = 2.0; $('sliderV').value = 40; $('sliderF').value = 20;
+            $('btnPlayPause').textContent = '⏸ Tạm dừng';
+            state.isSlow = true; toggleSlow(); // đưa nút "Chậm" về TẮT
+            resetUserPrediction();
+            [1, 2, 3].forEach((s) => {
+                $(`step${s}Feedback`).classList.add('hidden');
+                document.querySelectorAll(`.${BTN_BASE[s]}`).forEach((btn) => {
+                    btn.disabled = false;
+                    btn.className = `${BTN_BASE[s]} py-2.5 px-3 rounded-xl border border-slate-300 bg-white hover:border-teal-600 text-xs sm:text-sm font-mono font-bold text-slate-800 transition` + (s === 3 ? ' text-left' : '');
+                });
+            });
+            $('step3Chain2').textContent = 'Hoàn thành Bước 2 để mở';
+            $('step3Chain2').className = 'font-bold text-slate-400';
+            $('step3Chain3Row').className = 'flex items-center justify-between rounded-lg px-2 py-1.5 bg-slate-100 text-slate-500';
+            $('step3Chain3Text').textContent = 'Chọn phương án bên phải';
+            $('doubleResult').classList.add('hidden'); $('doubleQ').classList.add('hidden'); $('doubleFeedback').classList.add('hidden');
+            document.querySelectorAll('.dq-btn').forEach((b) => { b.disabled = false; b.className = 'dq-btn text-left py-2 px-3 rounded-xl border border-slate-300 bg-white hover:border-teal-600 text-xs font-semibold transition'; });
+            $('handInput').value = ''; $('handFeedback').classList.add('hidden');
+            setCameraPreset('iso');
+            renderTable();
+            updateDiscoveryUnlock();
+            syncUI();
+            showToast('Đã đặt lại thí nghiệm 3D về trạng thái ban đầu.');
+        }
+
+        let lastTime = performance.now();
+        function animateLoop(now) {
+            requestAnimationFrame(animateLoop);
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+            if (state.isPlaying) state.simTime += dt * (state.isSlow ? 0.25 : 1.0);
+
+            const k = 1 - Math.pow(0.001, dt); // làm mượt camera
+            if (state.autoRotate && !isDragging) camGoal.theta += dt * 0.3;
+            cam.theta += (camGoal.theta - cam.theta) * k;
+            cam.phi += (camGoal.phi - cam.phi) * k;
+            cam.radius += (camGoal.radius * Math.max(1, 1.7 / camera.aspect) - cam.radius) * k;
+            const centerX = (-5.6 + LEFT_X + state.L * UNIT_PER_M + 1.2) / 2; // luôn giữ cả bộ dụng cụ trong khung
+            camTarget.x += (centerX - camTarget.x) * k;
+            updateCameraPosition();
+
+            update3DStringAndMarkers(state.simTime);
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => { resize3D(); drawResonance(); });
+        if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resize3D).observe(wrapper);
+        window.onload = function () {
+            renderLog();
+            renderTeam();
+            renderTable();
+            markCamButtons('iso');
+            camTarget.x = (-5.6 + LEFT_X + state.L * UNIT_PER_M + 1.2) / 2;
+            updateCameraPosition();
+            resize3D();
+            syncUI();
+            updateDiscoveryUnlock();
+            requestAnimationFrame(animateLoop);
+        };
+    </script>
+</body>
+</html>
